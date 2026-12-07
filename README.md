@@ -1,17 +1,98 @@
 # Dungeon Loop
 
 A terminal text RPG built to learn, by hand, how **agentic loops** and **agentic workflows** work
-(and how they combine). An AI Game Master runs the adventure; every LLM call is traced.
+and how they combine. An AI Game Master runs the adventure. Every LLM call is traced in the terminal
+and in a JSONL file.
 
-Status: Phase 1 (hand-written agent loop) in progress.
+| Phase | What | Status |
+|---|---|---|
+| 1 | Agent loop: the Game Master (model in charge) on a hardcoded world | done |
+| 2 | Workflow: the Adventure Forge generates worlds (code in charge) | - |
+| 3 | Combining both, and comparing an agent GM with a workflow GM | - |
+
+Docs: [01 - the agent loop](docs/01-agent-loop.md)
 
 ## Requirements
-- JDK 21+ (Gradle downloads a JDK 21 toolchain automatically if needed)
-- `ANTHROPIC_API_KEY` environment variable for LLM calls
+- JDK 21+ to run the jar. Gradle provisions a JDK 21 toolchain for the build if needed.
+- An Anthropic API key in the `ANTHROPIC_API_KEY` environment variable. Without it the app still
+  starts and the commands work, but every Game Master turn is aborted with a clear message.
 
-## Build & run
+## Build and run
 ```bash
-./gradlew build                          # compile + tests (no network calls in tests)
+./gradlew build                          # compile + all tests (no network calls in tests)
 java -jar build/libs/dungeon-loop.jar    # best interactive experience
-./gradlew bootRun --console=plain -q     # also interactive (stdin is wired)
+./gradlew bootRun --console=plain -q     # also interactive (stdin is wired); --console=plain keeps
+                                         # Gradle's progress bar out of the REPL
 ```
+On Windows use `gradlew.bat`. Override any setting on the command line:
+```bash
+java -jar build/libs/dungeon-loop.jar --dungeon.dice-seed=42 --dungeon.trace.level=full
+./gradlew bootRun --console=plain -q --args='--dungeon.dice-seed=42'
+```
+
+## Playing
+Type what your character does, in free form. Each line is **one turn of the Game Master's agent loop**:
+```
+> I look around
+> I pick up the lantern and the coin, then head into the forest
+> I offer the goblin my silver coin to let me pass
+```
+
+| Command | What it does (none of them calls the LLM) |
+|---|---|
+| `/help` | Help |
+| `/state` | Game state, straight from the domain: location, exits, items, HP, inventory, flags |
+| `/stats` | LLM calls, tokens (input / cache read / cache write / output), cost, tool calls and errors, aborts, per component and for the session. Also shows the token budget |
+| `/trace off\|summary\|full` | Trace verbosity. `full` also prints the system prompt (once) and the exact messages sent with every call |
+| `/quit` | Leave (also `/exit`) |
+
+## Configuration (`src/main/resources/application.yml`, prefix `dungeon`)
+| Key | Default | Meaning |
+|---|---|---|
+| `models.game-master` | `claude-sonnet-5-5` | Model of the agent loop |
+| `models.cheap` | `claude-haiku-5-5` | Model for routing, critics and NPC personas (later phases) |
+| `pricing."[model-id]".input` / `.output` | `0.0` | USD per million tokens. **Placeholders: fill them in.** Cache writes are priced at 1.25x input, cache reads at 0.1x input |
+| `agent.max-iterations` | `8` | Max LLM calls per player turn (guardrail) |
+| `agent.max-tokens` | `4096` | Max output tokens per call |
+| `agent.session-token-budget` | `500000` | Input + output tokens for the whole session (guardrail) |
+| `agent.effort` | `medium` | `low` \| `medium` \| `high` \| `xhigh` \| `max` |
+| `agent.thinking-display` | `summarized` | `summarized` shows a summary of the model's reasoning in the trace. `omitted` returns empty thinking blocks |
+| `trace.level` | `summary` | `off` \| `summary` \| `full` |
+| `trace.dir` | `traces` | One `<timestamp>.jsonl` per session |
+| `llm.prompt-caching` | `false` | Adds top-level `cache_control`. Compare cache reads in `/stats` |
+| `llm.timeout` / `llm.max-retries` | `120s` / `2` | SDK client settings |
+| `ui.ansi` | `auto` | `force` gives colours when stdout is not a TTY (e.g. under Gradle). `none` disables them |
+| `player.max-hp` | `20` | |
+| `dice-seed` | (random) | Fixed seed for reproducible dice |
+
+## The trace
+Terminal (`summary`): one line per LLM call (`[gm#2]` = the GM agent, 2nd call of the turn), with the
+model, stop reason, tokens, latency, cost, the thinking summary, each `>> tool_use` with its JSON
+arguments, each `<< tool_result` (errors in red), each `* state` change, aborts (`!!`) and running
+totals per turn and per session.
+
+JSONL (`traces/<timestamp>.jsonl`): one object per event, with `ts` and `type`:
+`session_started`, `turn_started`, `llm_call` (full request and response, so you can measure how the
+context grows), `llm_call_failed`, `tool_executed`, `state_changed`, `loop_aborted`, `turn_ended`.
+For example, with `jq`:
+```bash
+jq -c 'select(.type=="llm_call") | {turn: .caller, stop: .response.stopReason.type,
+       in: .response.usage.inputTokens, out: .response.usage.outputTokens,
+       messages: (.request.messages | length)}' traces/<file>.jsonl
+```
+
+## Code layout
+```
+src/main/kotlin/dungeonloop/
+  domain/   pure Kotlin: World, GameState (rules return RuleResult, never throw), Dice
+  llm/      LlmClient port + own message types; AnthropicLlmClient (the only SDK user)
+  agent/    AgentLoop.kt (the loop), Tools (registry, args), Conversation; gm/ = the Game Master
+  trace/    Tracer port, TraceEvent, UsageMeter, PriceTable, TracingLlmClient, terminal + JSONL tracers
+  cli/      REPL, commands, Spring wiring, configuration, the sample world
+```
+Tests use `ScriptedLlmClient` (test sources), which replays canned responses and records every request.
+
+## Troubleshooting
+- **No colours under Gradle**: stdout is not a TTY there. Run the jar, or pass `--dungeon.ui.ansi=force`.
+- **Accents or dashes shown as `?` on Windows**: run `chcp 65001` first and start the jar with
+  `java -Dstdout.encoding=UTF-8 -jar build/libs/dungeon-loop.jar`.
