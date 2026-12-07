@@ -1,5 +1,6 @@
 package dungeonloop.trace
 
+import com.github.ajalt.mordant.rendering.AnsiLevel
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.mordant.terminal.TerminalRecorder
 import dungeonloop.llm.CallSite
@@ -112,7 +113,7 @@ class TraceTest {
 
     @Nested
     inner class Terminal {
-        private val recorder = TerminalRecorder(width = 500)
+        private val recorder = TerminalRecorder(ansiLevel = AnsiLevel.NONE, width = 500)
         private val meter = UsageMeter()
         private val tracer = TerminalTracer(Terminal(terminalInterface = recorder), meter)
         private val toolUse = ContentBlock.ToolUse("t1", "take_item", buildJsonObject { put("item_id", "key") })
@@ -141,6 +142,16 @@ class TraceTest {
             tracer.record(call())
 
             assertThat(recorder.output()).contains("Hmm [31mred").doesNotContain("\u001B")
+        }
+
+        @Test
+        fun `keeps its own colours while stripping the model's escape codes`() {
+            val colourRecorder = TerminalRecorder(ansiLevel = AnsiLevel.ANSI16, width = 500)
+            TerminalTracer(Terminal(terminalInterface = colourRecorder), meter).record(call())
+
+            val thinkingLine = colourRecorder.output().lines().single { "thinking" in it }
+            assertThat(thinkingLine).startsWith("\u001B[").contains("Hmm [31mred")
+            assertThat(thinkingLine.substringAfter("Hmm ")).doesNotContain("\u001B[31m")
         }
 
         @Test

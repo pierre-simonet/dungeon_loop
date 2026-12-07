@@ -1,0 +1,44 @@
+package dungeonloop.cli
+
+import dungeonloop.llm.Effort
+import dungeonloop.llm.ThinkingDisplay
+import dungeonloop.trace.TraceLevel
+import org.springframework.boot.context.properties.ConfigurationProperties
+import java.time.Duration
+
+/** Everything under `dungeon:` in application.yml. */
+@ConfigurationProperties("dungeon")
+data class DungeonProperties(
+    val models: Models = Models(),
+    /** USD per million tokens, keyed by model id. */
+    val pricing: Map<String, Price> = emptyMap(),
+    val agent: Agent = Agent(),
+    val trace: Trace = Trace(),
+    val llm: Llm = Llm(),
+    val ui: Ui = Ui(),
+    val player: Player = Player(),
+    /** Fix the dice for reproducible sessions; empty = random. */
+    val diceSeed: Long? = null,
+) {
+    data class Models(val gameMaster: String = "claude-sonnet-5-5", val cheap: String = "claude-haiku-5-5")
+
+    data class Price(val input: Double = 0.0, val output: Double = 0.0)
+
+    data class Agent(
+        val maxIterations: Int = 8,
+        val maxTokens: Int = 4096,
+        val sessionTokenBudget: Long = 500_000,
+        val effort: Effort = Effort.MEDIUM,
+        val thinkingDisplay: ThinkingDisplay = ThinkingDisplay.SUMMARIZED,
+    )
+
+    data class Trace(val level: TraceLevel = TraceLevel.SUMMARY, val dir: String = "traces")
+
+    data class Llm(val promptCaching: Boolean = false, val timeout: Duration = Duration.ofSeconds(120), val maxRetries: Int = 2)
+
+    data class Ui(val ansi: AnsiMode = AnsiMode.AUTO)
+
+    data class Player(val maxHp: Int = 20)
+
+    enum class AnsiMode { AUTO, FORCE, NONE }
+}

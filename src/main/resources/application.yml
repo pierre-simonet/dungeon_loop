@@ -8,3 +8,43 @@ spring:
 logging:
   level:
     root: WARN
+
+# The API key is read from the ANTHROPIC_API_KEY environment variable only. Never put it here.
+dungeon:
+  models:
+    game-master: claude-sonnet-5-5   # the agent loop
+    cheap: claude-haiku-5-5          # routing, critics, NPC personas (later phases)
+
+  # Estimated cost, USD per million tokens. Placeholders: fill them in from the current price list.
+  # Cache writes are priced at 1.25x input and cache reads at 0.1x input.
+  pricing:
+    "[claude-sonnet-5-5]":
+      input: 0.0
+      output: 0.0
+    "[claude-haiku-5-5]":
+      input: 0.0
+      output: 0.0
+
+  agent:
+    max-iterations: 8              # max LLM calls per player turn
+    max-tokens: 4096               # max output tokens per LLM call
+    session-token-budget: 500000   # input + output tokens for the whole session
+    effort: medium                 # low | medium | high | xhigh | max
+    thinking-display: summarized   # summarized (reasoning visible in the trace) | omitted
+
+  trace:
+    level: summary                 # off | summary | full (switch at runtime with /trace)
+    dir: traces                    # one JSONL file per session
+
+  llm:
+    prompt-caching: false          # top-level cache_control: try it and compare cache reads in /stats
+    timeout: 120s
+    max-retries: 2
+
+  ui:
+    ansi: auto                     # auto | force (e.g. under Gradle) | none
+
+  player:
+    max-hp: 20
+
+  # dice-seed: 42                  # uncomment for reproducible dice

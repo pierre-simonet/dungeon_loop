@@ -37,7 +37,14 @@ import com.anthropic.models.messages.Message as SdkMessage
 class AnthropicLlmClient(
     private val client: AnthropicClient?,
     private val promptCaching: Boolean = false,
-) : LlmClient {
+) : LlmClient, AutoCloseable {
+
+    val isConfigured: Boolean get() = client != null
+
+    /** Releases the SDK's HTTP resources so the JVM can exit. */
+    override fun close() {
+        client?.close()
+    }
 
     override fun complete(request: LlmRequest): LlmResponse {
         val sdk = client ?: throw LlmException("ANTHROPIC_API_KEY is not set: cannot call the model.")
