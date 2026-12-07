@@ -26,7 +26,7 @@ data class DungeonProperties(
 
     data class Agent(
         val maxIterations: Int = 8,
-        val maxTokens: Int = 4096,
+        val maxTokens: Int = 16_000,
         val sessionTokenBudget: Long = 500_000,
         val effort: Effort = Effort.MEDIUM,
         val thinkingDisplay: ThinkingDisplay = ThinkingDisplay.SUMMARIZED,
@@ -34,7 +34,8 @@ data class DungeonProperties(
 
     data class Trace(val level: TraceLevel = TraceLevel.SUMMARY, val dir: String = "traces")
 
-    data class Llm(val promptCaching: Boolean = false, val timeout: Duration = Duration.ofSeconds(120), val maxRetries: Int = 2)
+    /** [timeout] null = the SDK default (it scales with max_tokens). */
+    data class Llm(val promptCaching: Boolean = false, val timeout: Duration? = null, val maxRetries: Int = 2)
 
     data class Ui(val ansi: AnsiMode = AnsiMode.AUTO)
 

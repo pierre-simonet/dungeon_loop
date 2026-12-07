@@ -53,14 +53,14 @@ Type what your character does, in free form. Each line is **one turn of the Game
 | `models.cheap` | `claude-haiku-5-5` | Model for routing, critics and NPC personas (later phases) |
 | `pricing."[model-id]".input` / `.output` | `0.0` | USD per million tokens. **Placeholders: fill them in.** Cache writes are priced at 1.25x input, cache reads at 0.1x input |
 | `agent.max-iterations` | `8` | Max LLM calls per player turn (guardrail) |
-| `agent.max-tokens` | `4096` | Max output tokens per call |
+| `agent.max-tokens` | `16000` | Max output tokens per call. Thinking tokens count against it; hitting it aborts the turn |
 | `agent.session-token-budget` | `500000` | Input + output tokens for the whole session (guardrail) |
 | `agent.effort` | `medium` | `low` \| `medium` \| `high` \| `xhigh` \| `max` |
 | `agent.thinking-display` | `summarized` | `summarized` shows a summary of the model's reasoning in the trace. `omitted` returns empty thinking blocks |
 | `trace.level` | `summary` | `off` \| `summary` \| `full` |
 | `trace.dir` | `traces` | One `<timestamp>.jsonl` per session |
 | `llm.prompt-caching` | `false` | Adds top-level `cache_control`. Compare cache reads in `/stats` |
-| `llm.timeout` / `llm.max-retries` | `120s` / `2` | SDK client settings |
+| `llm.timeout` / `llm.max-retries` | SDK default / `2` | SDK client settings. The default timeout scales with `max-tokens`; timeouts are retried |
 | `ui.ansi` | `auto` | `force` gives colours when stdout is not a TTY (e.g. under Gradle). `none` disables them |
 | `player.max-hp` | `20` | |
 | `dice-seed` | (random) | Fixed seed for reproducible dice |

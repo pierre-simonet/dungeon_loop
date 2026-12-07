@@ -27,7 +27,7 @@ dungeon:
 
   agent:
     max-iterations: 8              # max LLM calls per player turn
-    max-tokens: 4096               # max output tokens per LLM call
+    max-tokens: 16000              # max output tokens per LLM call (thinking counts against it)
     session-token-budget: 500000   # input + output tokens for the whole session
     effort: medium                 # low | medium | high | xhigh | max
     thinking-display: summarized   # summarized (reasoning visible in the trace) | omitted
@@ -38,7 +38,7 @@ dungeon:
 
   llm:
     prompt-caching: false          # top-level cache_control: try it and compare cache reads in /stats
-    timeout: 120s
+    # timeout: 300s                 # default: the SDK's, which scales with max-tokens
     max-retries: 2
 
   ui:

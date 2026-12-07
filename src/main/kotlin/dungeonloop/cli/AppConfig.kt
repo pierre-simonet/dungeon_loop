@@ -15,7 +15,6 @@ import dungeonloop.trace.UsageMeter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
-import org.springframework.core.env.Environment
 import java.nio.file.Path
 
 private const val NON_INTERACTIVE_WIDTH = 140
@@ -48,16 +47,18 @@ class AppConfig {
     fun tracer(meter: UsageMeter, terminalTracer: TerminalTracer, jsonlTracer: JsonlTracer): Tracer =
         FanOutTracer(listOf(meter, terminalTracer, jsonlTracer))
 
-    /** The SDK adapter. The key is read from ANTHROPIC_API_KEY only, and never logged. */
+    /**
+     * The SDK adapter. The key is read from the ANTHROPIC_API_KEY environment variable only
+     * (not from Spring's Environment, which would also accept it from yml or command-line args), and never logged.
+     */
     @Bean(destroyMethod = "close")
-    fun anthropicLlmClient(env: Environment, props: DungeonProperties): AnthropicLlmClient {
-        val apiKey = env.getProperty("ANTHROPIC_API_KEY")?.takeIf { it.isNotBlank() }
+    fun anthropicLlmClient(props: DungeonProperties): AnthropicLlmClient {
+        val apiKey = System.getenv("ANTHROPIC_API_KEY")?.takeIf { it.isNotBlank() }
         val client = apiKey?.let {
-            AnthropicOkHttpClient.builder()
-                .apiKey(it)
-                .timeout(props.llm.timeout)
-                .maxRetries(props.llm.maxRetries)
-                .build()
+            val builder = AnthropicOkHttpClient.builder().apiKey(it).maxRetries(props.llm.maxRetries)
+            // No explicit timeout = the SDK's default, which scales with max_tokens.
+            props.llm.timeout?.let(builder::timeout)
+            builder.build()
         }
         return AnthropicLlmClient(client, props.llm.promptCaching)
     }

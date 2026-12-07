@@ -12,7 +12,7 @@ data class AgentSpec(
     /** Max LLM calls per turn. */
     val maxIterations: Int = 8,
     /** Max output tokens per LLM call. */
-    val maxTokens: Int = 4096,
+    val maxTokens: Int = 16_000,
     val effort: Effort? = null,
     val thinkingDisplay: ThinkingDisplay? = null,
 )
