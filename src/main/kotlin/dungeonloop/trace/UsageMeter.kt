@@ -1,0 +1,57 @@
+package dungeonloop.trace
+
+import dungeonloop.llm.Usage
+
+data class Totals(
+    val llmCalls: Int = 0,
+    val usage: Usage = Usage.ZERO,
+    val costUsd: Double = 0.0,
+    /** Calls whose model had no price configured (their cost is not in costUsd). */
+    val unpricedCalls: Int = 0,
+    val toolCalls: Int = 0,
+    val toolErrors: Int = 0,
+    val aborts: Int = 0,
+) {
+    internal fun plusCall(usage: Usage, cost: Double?) = copy(
+        llmCalls = llmCalls + 1,
+        usage = this.usage + usage,
+        costUsd = costUsd + (cost ?: 0.0),
+        unpricedCalls = unpricedCalls + if (cost == null) 1 else 0,
+    )
+
+    internal fun plusTool(isError: Boolean) = copy(toolCalls = toolCalls + 1, toolErrors = toolErrors + if (isError) 1 else 0)
+    internal fun plusAbort() = copy(aborts = aborts + 1)
+}
+
+/**
+ * Aggregates the trace into running totals: per session, per player turn and per component.
+ * It is just another subscriber of the trace, so whatever is in the trace is what gets counted.
+ */
+class UsageMeter : Tracer {
+    var session = Totals(); private set
+    var turn = Totals(); private set
+    var turnNumber = 0; private set
+    private val components = linkedMapOf<String, Totals>()
+
+    val byComponent: Map<String, Totals> @Synchronized get() = components.toMap()
+
+    @Synchronized
+    override fun record(event: TraceEvent) {
+        when (event) {
+            is TraceEvent.TurnStarted -> {
+                turnNumber = event.turn
+                turn = Totals()
+            }
+            is TraceEvent.LlmCallCompleted -> update(event.caller.component) { it.plusCall(event.response.usage, event.costUsd) }
+            is TraceEvent.ToolExecuted -> update(event.caller.component) { it.plusTool(event.result.isError) }
+            is TraceEvent.LoopAborted -> update(event.caller.component) { it.plusAbort() }
+            else -> Unit
+        }
+    }
+
+    private fun update(component: String, change: (Totals) -> Totals) {
+        session = change(session)
+        turn = change(turn)
+        components[component] = change(components[component] ?: Totals())
+    }
+}
