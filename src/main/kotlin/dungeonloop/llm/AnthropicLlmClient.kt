@@ -3,6 +3,7 @@ package dungeonloop.llm
 import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonValue
 import com.anthropic.core.jsonMapper
+import com.anthropic.errors.AnthropicException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.errors.OverloadedException
@@ -48,8 +49,8 @@ class AnthropicLlmClient(
 
     override fun complete(request: LlmRequest): LlmResponse {
         val sdk = client ?: throw LlmException("ANTHROPIC_API_KEY is not set: cannot call the model.")
-        val response = try {
-            sdk.messages().create(AnthropicMapping.toParams(request, promptCaching))
+        return try {
+            AnthropicMapping.fromSdk(sdk.messages().create(AnthropicMapping.toParams(request, promptCaching)))
         } catch (e: UnauthorizedException) {
             throw LlmException("Authentication failed: check ANTHROPIC_API_KEY.", e)
         } catch (e: RateLimitException) {
@@ -60,8 +61,10 @@ class AnthropicLlmClient(
             throw LlmException("API error ${e.statusCode()}: ${e.message}", e)
         } catch (e: AnthropicIoException) {
             throw LlmException("Network error talking to the API: ${e.message}", e)
+        } catch (e: AnthropicException) {
+            // Anything else from the SDK (e.g. a response missing a required field): keep it in the trace.
+            throw LlmException("Anthropic SDK error: ${e.javaClass.simpleName}: ${e.message}", e)
         }
-        return AnthropicMapping.fromSdk(response)
     }
 }
 
@@ -87,6 +90,7 @@ internal object AnthropicMapping {
         return builder.build()
     }
 
+    /** @throws AnthropicException (e.g. AnthropicInvalidDataException) when a required field is missing. */
     fun fromSdk(message: SdkMessage): LlmResponse {
         val usage = message.usage()
         return LlmResponse(

@@ -1,6 +1,7 @@
 package dungeonloop.llm
 
 import com.anthropic.core.jsonMapper
+import com.anthropic.errors.AnthropicException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -159,6 +160,17 @@ class AnthropicMappingTest {
         assertThatThrownBy { AnthropicMapping.fromSdk(message) }
             .isInstanceOf(LlmException::class.java)
             .hasMessageContaining("Unsupported content block")
+    }
+
+    /** complete() maps the SDK call AND this mapping inside one try, so such failures surface as LlmException. */
+    @Test
+    fun `a response missing a required field fails with an SDK exception, not silently`() {
+        val noSignature = sdkMessage(
+            """{"id":"msg_5","type":"message","role":"assistant","model":"m","stop_reason":"end_turn",
+                "content":[{"type":"thinking","thinking":"hm"}],"usage":{"input_tokens":1,"output_tokens":1}}""",
+        )
+
+        assertThatThrownBy { AnthropicMapping.fromSdk(noSignature) }.isInstanceOf(AnthropicException::class.java)
     }
 
     @Test
