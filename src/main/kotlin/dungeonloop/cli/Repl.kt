@@ -82,7 +82,8 @@ class Repl(
         narrate(world.intro)
         terminal.println(yellow("Quest: ${world.goal.description}"))
         if (!anthropic.isConfigured) {
-            terminal.println(red("ANTHROPIC_API_KEY is not set: commands work, but the Game Master cannot answer."))
+            terminal.println(red("No API key: set $API_KEY_VARIABLE or put it in ${DOT_ENV_FILE.toAbsolutePath()}."))
+            terminal.println(red("Commands work, but the Game Master cannot answer."))
         }
         terminal.println(gray("Type /help for commands. Trace: ${jsonlTracer.path}"))
     }

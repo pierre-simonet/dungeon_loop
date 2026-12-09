@@ -14,8 +14,14 @@ Docs: [01 - the agent loop](docs/01-agent-loop.md)
 
 ## Requirements
 - JDK 21+ to run the jar. Gradle provisions a JDK 21 toolchain for the build if needed.
-- An Anthropic API key in the `ANTHROPIC_API_KEY` environment variable. Without it the app still
-  starts and the commands work, but every Game Master turn is aborted with a clear message.
+- An Anthropic API key, either:
+  - in the `.env` file at the project root (git-ignored, never committed): `ANTHROPIC_API_KEY=sk-ant-...`.
+    If it is missing, `cp .env.example .env`. It is read from the working directory, so start the app
+    from the project root;
+  - or in the `ANTHROPIC_API_KEY` environment variable, which wins over `.env` when both are set.
+
+  Without a key the app still starts and the commands work, but every Game Master turn is aborted with
+  a clear message.
 
 ## Build and run
 ```bash
@@ -93,6 +99,8 @@ src/main/kotlin/dungeonloop/
 Tests use `ScriptedLlmClient` (test sources), which replays canned responses and records every request.
 
 ## Troubleshooting
+- **"Authentication failed" although `.env` is right**: an old `ANTHROPIC_API_KEY` environment variable
+  takes precedence. Remove it (`Remove-Item Env:ANTHROPIC_API_KEY` in PowerShell, `unset` in bash).
 - **No colours under Gradle**: stdout is not a TTY there. Run the jar, or pass `--dungeon.ui.ansi=force`.
 - **Accents or dashes shown as `?` on Windows**: run `chcp 65001` first and start the jar with
   `java -Dstdout.encoding=UTF-8 -jar build/libs/dungeon-loop.jar`.

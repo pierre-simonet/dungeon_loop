@@ -9,7 +9,8 @@ logging:
   level:
     root: WARN
 
-# The API key is read from the ANTHROPIC_API_KEY environment variable only. Never put it here.
+# The API key comes from the ANTHROPIC_API_KEY environment variable or, if unset, from the git-ignored
+# .env file in the working directory (see .env.example). Never put it here.
 dungeon:
   models:
     game-master: claude-sonnet-5-5   # the agent loop

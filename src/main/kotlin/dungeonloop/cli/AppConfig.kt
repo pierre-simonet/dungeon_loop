@@ -47,13 +47,10 @@ class AppConfig {
     fun tracer(meter: UsageMeter, terminalTracer: TerminalTracer, jsonlTracer: JsonlTracer): Tracer =
         FanOutTracer(listOf(meter, terminalTracer, jsonlTracer))
 
-    /**
-     * The SDK adapter. The key is read from the ANTHROPIC_API_KEY environment variable only
-     * (not from Spring's Environment, which would also accept it from yml or command-line args), and never logged.
-     */
+    /** The SDK adapter. The key comes from the environment variable or `.env` (see [resolveApiKey]), never logged. */
     @Bean(destroyMethod = "close")
     fun anthropicLlmClient(props: DungeonProperties): AnthropicLlmClient {
-        val apiKey = System.getenv("ANTHROPIC_API_KEY")?.takeIf { it.isNotBlank() }
+        val apiKey = resolveApiKey()
         val client = apiKey?.let {
             val builder = AnthropicOkHttpClient.builder().apiKey(it).maxRetries(props.llm.maxRetries)
             // No explicit timeout = the SDK's default, which scales with max_tokens.

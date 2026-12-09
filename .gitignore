@@ -5,3 +5,8 @@ out/
 .idea/
 *.iml
 traces/
+
+# Secrets: the API key goes in .env (see .env.example), which must never be committed.
+.env
+.env.*
+!.env.example

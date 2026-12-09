@@ -33,7 +33,7 @@ import com.anthropic.models.messages.Message as SdkMessage
  * Adapter from our LlmClient port to the official Anthropic Java SDK (Messages API, GA endpoint).
  * It only maps types and errors: it never loops and never executes tools.
  *
- * @param client null when ANTHROPIC_API_KEY is not set: calls then fail with a clear message.
+ * @param client null when no API key was found: calls then fail with a clear message.
  */
 class AnthropicLlmClient(
     private val client: AnthropicClient?,
@@ -48,11 +48,11 @@ class AnthropicLlmClient(
     }
 
     override fun complete(request: LlmRequest): LlmResponse {
-        val sdk = client ?: throw LlmException("ANTHROPIC_API_KEY is not set: cannot call the model.")
+        val sdk = client ?: throw LlmException("No API key (ANTHROPIC_API_KEY or .env): cannot call the model.")
         return try {
             AnthropicMapping.fromSdk(sdk.messages().create(AnthropicMapping.toParams(request, promptCaching)))
         } catch (e: UnauthorizedException) {
-            throw LlmException("Authentication failed: check ANTHROPIC_API_KEY.", e)
+            throw LlmException("Authentication failed: check ANTHROPIC_API_KEY (the environment variable wins over .env).", e)
         } catch (e: RateLimitException) {
             throw LlmException("Rate limited by the API (after SDK retries).", e)
         } catch (e: OverloadedException) {

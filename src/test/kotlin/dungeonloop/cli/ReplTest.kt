@@ -48,7 +48,7 @@ class ReplTest {
         jsonl.use { repl.run(DefaultApplicationArguments()) }
 
         val out = recorder.output()
-        assertThat(out).contains("The Moonstone of Brackenford", "ANTHROPIC_API_KEY is not set")
+        assertThat(out).contains("The Moonstone of Brackenford", "No API key: set ANTHROPIC_API_KEY")
         assertThat(out).contains(">> take_item {\"item_id\":\"lantern\"}", "* state: item_taken lantern")
         assertThat(out).contains("You lift the lantern; its flame steadies.")
         assertThat(out).contains("Inventory: Lantern (lantern)") // /state
