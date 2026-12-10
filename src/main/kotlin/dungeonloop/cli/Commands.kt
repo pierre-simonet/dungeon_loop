@@ -17,6 +17,7 @@ import dungeonloop.domain.ItemId
 import dungeonloop.domain.NpcId
 import dungeonloop.domain.World
 import dungeonloop.domain.validatePlayable
+import dungeonloop.i18n.Language
 import dungeonloop.play.LawyerMode
 import dungeonloop.play.TurnPipeline
 import dungeonloop.trace.TraceLevel
@@ -51,8 +52,9 @@ class Commands(
     private val adventures: AdventureRepository,
     private val adventuresDir: Path,
     private val pipeline: TurnPipeline,
+    private val ui: UiLanguage,
 ) {
-    private val text: Messages = EnglishMessages
+    private val text: Messages get() = ui.messages
 
     fun handle(input: String, game: Game): CommandResult {
         val command = input.trim().substringBefore(' ').lowercase()
@@ -62,6 +64,7 @@ class Commands(
             "/state" -> state(game)
             "/engine" -> engine(game, argument.ifEmpty { null })
             "/lawyer" -> lawyer(argument.ifEmpty { null })
+            "/language" -> language(game, argument.ifEmpty { null })
             "/stats" -> stats()
             "/trace" -> trace(argument.ifEmpty { null })
             "/new" -> return new(argument)
@@ -111,10 +114,10 @@ class Commands(
     private fun load(name: String?): CommandResult {
         if (name == null) {
             terminal.println(text.adventuresIn(adventuresDir, adventures.list()))
-            terminal.println(gray(text.builtIn(SAMPLE, SampleWorld.english.title)))
+            terminal.println(gray(text.builtIn(SAMPLE, SampleWorld.world(ui.current).title)))
             return CommandResult.Continue
         }
-        if (name == SAMPLE) return CommandResult.StartGame(SampleWorld.english, SAMPLE)
+        if (name == SAMPLE) return CommandResult.StartGame(SampleWorld.world(ui.current), SAMPLE)
         val doc = when (val loaded = adventures.load(name)) {
             is LoadResult.Loaded -> loaded.doc
             is LoadResult.NotFound -> return refuse(text.noAdventureNamed(name))
@@ -162,7 +165,7 @@ class Commands(
         line(labels.player, text.hp(state.player.hp, state.player.maxHp))
         line(labels.inventory, items(state.player.inventory))
         line(labels.flags, state.flags.entries.joinToString { "${it.key}=${it.value}" }.ifEmpty { "-" }.safeForTerminal())
-        terminal.println(gray(text.engineLine(game.engineName, game.session.conversation.messages.size)))
+        terminal.println(gray(text.engineLine(game.engineName, text.languageName(game.session.language), game.session.conversation.messages.size)))
     }
 
     private fun stats() {
@@ -224,6 +227,23 @@ class Commands(
             }
         }
         terminal.println(gray(text.lawyerStatus(on = pipeline.lawyerMode != LawyerMode.OFF)))
+    }
+
+    /** The menus switch at once; the current story keeps its language, a new adventure takes the new one. */
+    private fun language(game: Game, code: String?) {
+        val story = game.session.language
+        if (code == null) {
+            terminal.println(text.languageStatus(text.languageName(ui.current), text.languageName(story)))
+            return
+        }
+        val chosen = Language.fromCode(code)
+        if (chosen == null) {
+            terminal.println(red(text.languageUsage))
+            return
+        }
+        ui.current = chosen
+        terminal.println(gray(text.languageSwitched(text.languageName(chosen))))
+        if (story != chosen) terminal.println(yellow(text.storyStaysIn(text.languageName(story), text.languageName(chosen))))
     }
 
     /** What the router saved: inputs answered without an engine turn, priced at the average engine turn. */

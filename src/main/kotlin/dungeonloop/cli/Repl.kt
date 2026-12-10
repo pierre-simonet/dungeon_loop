@@ -43,6 +43,7 @@ class Repl(
 
     private val budget = TokenBudget(props.agent.sessionTokenBudget) { meter.session.usage.totalTokens }
     private val factory = GameFactory(props)
+    private val ui = UiLanguage(props.language)
     private val pipeline = factory.pipeline(llm, tracer, budget)
     private val adventuresDir = Path.of(props.forge.dir)
     private val forge = AdventureForge(
@@ -62,13 +63,13 @@ class Repl(
         ),
     )
     private val commands = Commands(
-        terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir, pipeline,
+        terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir, pipeline, ui,
     )
     private lateinit var game: Game
-    private val text: Messages = EnglishMessages
+    private val text: Messages get() = ui.messages
 
     override fun run(args: ApplicationArguments) {
-        game = newGame(SampleWorld.world(props.language))
+        game = newGame(SampleWorld.world(ui.current))
         intro()
         while (true) {
             terminal.print(bold("\n> "))
@@ -92,7 +93,7 @@ class Repl(
     }
 
     private fun newGame(world: World, engine: String? = null): Game =
-        factory.newGame(world, props.language, llm, tracer, budget).also { new -> engine?.let(new::switchTo) }
+        factory.newGame(world, ui.current, llm, tracer, budget).also { new -> engine?.let(new::switchTo) }
 
     private fun intro() {
         val world = game.session.state.world

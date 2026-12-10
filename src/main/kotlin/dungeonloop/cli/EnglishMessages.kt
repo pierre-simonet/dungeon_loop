@@ -37,6 +37,7 @@ object EnglishMessages : Messages {
         |  /trace off|summary|full    trace verbosity (full also prints the exact messages sent)
         |  /engine [agent|workflow]   which Game Master plays: the agent loop or the workflow (state is shared)
         |  /lawyer [on|off]           the rules lawyer: check each narration against the state changes
+        |  /language [en|fr]          the language: menus at once, the story from the next adventure
         |  /quit                      leave (also: quit, exit)
         """.trimMargin()
 
@@ -76,7 +77,8 @@ object EnglishMessages : Messages {
     override val questStatusInProgress = "in progress"
     override val lockedExit = "[locked]"
     override fun hp(hp: Int, maxHp: Int) = "HP $hp/$maxHp"
-    override fun engineLine(engine: String, messages: Int) = "Engine: $engine | agent GM conversation: $messages messages"
+    override fun engineLine(engine: String, story: String, messages: Int) =
+        "Engine: $engine | story: $story | agent GM conversation: $messages messages"
 
     override val statsHeaders = listOf("component", "calls", "input", "cache rd", "cache wr", "output", "cost", "tools (err)", "aborts")
     override val statsSessionRow = "session"
@@ -98,4 +100,10 @@ object EnglishMessages : Messages {
         "Engine: $engine. The game state is shared; each engine keeps its own memory of past turns."
     override fun lawyerStatus(on: Boolean) = "Rules lawyer: ${if (on) "on (a mismatch is sent back to the engine once)" else "off"}"
     override val lawyerUsage = "Usage: /lawyer on|off"
+
+    override fun languageStatus(menus: String, story: String) = "Menus in $menus; the current story is in $story."
+    override fun languageSwitched(menus: String) = "Menus in $menus."
+    override fun storyStaysIn(story: String, menus: String) =
+        "The current adventure continues in $story. To play in $menus: /load sample, /new <theme> or /load <name>."
+    override val languageUsage = "Usage: /language en|fr"
 }

@@ -55,7 +55,7 @@ interface Messages {
     val questStatusInProgress: String
     val lockedExit: String
     fun hp(hp: Int, maxHp: Int): String
-    fun engineLine(engine: String, messages: Int): String
+    fun engineLine(engine: String, story: String, messages: Int): String
 
     /** /stats: the table's header row and its total row. */
     val statsHeaders: List<String>
@@ -75,6 +75,12 @@ interface Messages {
     fun engineSwitched(engine: String): String
     fun lawyerStatus(on: Boolean): String
     val lawyerUsage: String
+
+    /** /language: [menus] and [story] are language names from [languageName]. */
+    fun languageStatus(menus: String, story: String): String
+    fun languageSwitched(menus: String): String
+    fun storyStaysIn(story: String, menus: String): String
+    val languageUsage: String
 }
 
 /** The /state line labels, e.g. "Quest:", "  Exits:" (sub-labels start with two spaces). */
@@ -90,4 +96,9 @@ data class StateLabels(
 ) {
     /** The column where values start: the longest label plus one space. */
     val width: Int get() = listOf(quest, location, exits, items, npcs, player, inventory, flags).maxOf { it.length } + 1
+}
+
+fun Language.messages(): Messages = when (this) {
+    Language.EN -> EnglishMessages
+    Language.FR -> FrenchMessages
 }
