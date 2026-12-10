@@ -74,6 +74,11 @@ sealed interface RuleViolation {
         override val message get() = "Invalid dice notation '$notation': $reason. Use NdM+K, e.g. 1d20+2 or 3d6."
     }
 
+    /** A new area (see [addArea]) that cannot join the world. [errors] each say what is wrong and how to fix it. */
+    data class AreaRejected(val errors: List<String>) : RuleViolation {
+        override val message get() = "The new area was rejected. Fix every problem:\n" + errors.joinToString("\n") { "- $it" }
+    }
+
     companion object {
         const val MAX_HP_DELTA = 100
     }

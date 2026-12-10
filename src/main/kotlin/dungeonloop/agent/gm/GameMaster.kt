@@ -9,6 +9,7 @@ import dungeonloop.llm.LlmClient
 import dungeonloop.llm.ThinkingDisplay
 import dungeonloop.trace.TraceEvent
 import dungeonloop.trace.Tracer
+import dungeonloop.workflow.sidequest.SideQuestForge
 
 data class GameMasterSettings(
     val model: String,
@@ -18,21 +19,25 @@ data class GameMasterSettings(
     val thinkingDisplay: ThinkingDisplay?,
 )
 
-/** The Game Master agent: the generic agent loop + the GM's prompt and tools, one player turn at a time. */
+/**
+ * The Game Master agent: the generic agent loop + the GM's prompt and tools, one player turn at a time.
+ * With [sideQuests], the GM can also call a workflow as a tool (spawn_side_quest).
+ */
 class GameMaster(
     override val session: GameSession,
     private val llm: LlmClient,
     private val tracer: Tracer,
     private val budget: TokenBudget,
     settings: GameMasterSettings,
+    sideQuests: SideQuestForge? = null,
 ) : GameEngine {
     override val name = "agent"
 
     val agent = AgentSpec(
         name = "gm",
         model = settings.model,
-        systemPrompt = gameMasterPrompt(session.state.world),
-        tools = GameMasterTools(session).registry(),
+        systemPrompt = gameMasterPrompt(session.state.world, sideQuests = sideQuests != null),
+        tools = GameMasterTools(session, sideQuests).registry(),
         maxIterations = settings.maxIterations,
         maxTokens = settings.maxTokens,
         effort = settings.effort,

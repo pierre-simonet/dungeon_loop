@@ -11,9 +11,9 @@ import kotlinx.serialization.json.jsonObject
  */
 object ForgeSchemas {
 
-    private const val STR = """{"type":"string"}"""
+    internal const val STR = """{"type":"string"}"""
 
-    private val LOCATION = """{"type":"object","additionalProperties":false,
+    internal val LOCATION = """{"type":"object","additionalProperties":false,
         "required":["id","name","description","exits"],
         "properties":{"id":$STR,"name":$STR,"description":$STR,
           "exits":{"type":"array","items":{"type":"object","additionalProperties":false,
@@ -23,7 +23,7 @@ object ForgeSchemas {
         "required":["description","item","location"],
         "properties":{"description":$STR,"item":$STR,"location":$STR}}"""
 
-    private val ITEM = """{"type":"object","additionalProperties":false,
+    internal val ITEM = """{"type":"object","additionalProperties":false,
         "required":["id","name","description","location"],
         "properties":{"id":$STR,"name":$STR,"description":$STR,"location":$STR,
           "use":{"anyOf":[{"type":"null"},{"type":"object","additionalProperties":false,"required":["kind"],

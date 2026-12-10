@@ -1,11 +1,20 @@
 package dungeonloop.agent.gm
 
+import dungeonloop.agent.TokenBudget
+import dungeonloop.agent.ToolRegistry
 import dungeonloop.domain.Dice
 import dungeonloop.domain.ItemId
 import dungeonloop.domain.LocationId
 import dungeonloop.domain.TestWorld
 import dungeonloop.llm.ContentBlock
+import dungeonloop.llm.LlmClient
+import dungeonloop.llm.RoutingLlmClient
+import dungeonloop.llm.StopReason
 import dungeonloop.trace.TraceEvent
+import dungeonloop.trace.Tracer
+import dungeonloop.workflow.sidequest.SideQuestFixtures
+import dungeonloop.workflow.sidequest.SideQuestForge
+import dungeonloop.workflow.sidequest.SideQuestSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -142,5 +151,104 @@ class GameMasterToolsTest {
         assertThat(result.content).contains("does not carry 'rock'", "Inventory: empty")
         assertThat(session.state).isEqualTo(TestWorld.start())
         assertThat(events).isEmpty()
+    }
+
+    // ---- spawn_side_quest: the agent calls a workflow as a tool ------------------------------------
+
+    private val questSession = GameSession(SideQuestFixtures.state, Dice.seeded(3)) { events += it }
+
+    private fun questTools(llm: LlmClient, maxSideQuests: Int = 2): ToolRegistry {
+        val forge = SideQuestForge(llm, Tracer {}, TokenBudget.UNLIMITED, SideQuestSettings(model = "quest-model"))
+        return GameMasterTools(questSession, forge, maxSideQuests).registry()
+    }
+
+    private fun ToolRegistry.spawn(hint: String = "a reason to look around the village") =
+        execute(ContentBlock.ToolUse("toolu_q", "spawn_side_quest", buildJsonObject { put("hint", hint) }))
+
+    @Test
+    fun `spawn_side_quest is absent without a forge`() {
+        assertThat(tools.specs.map { it.name }).doesNotContain("spawn_side_quest")
+    }
+
+    @Test
+    fun `the GM prompt mentions spawn_side_quest only when the GM has it`() {
+        assertThat(gameMasterPrompt(TestWorld.world(), sideQuests = true)).contains("spawn_side_quest", "[Rules lawyer]")
+        assertThat(gameMasterPrompt(TestWorld.world())).doesNotContain("spawn_side_quest")
+    }
+
+    @Test
+    fun `with a forge, the GM has eleven tools, spawn_side_quest taking a required hint`() {
+        val specs = questTools(RoutingLlmClient(SideQuestFixtures.answer())).specs
+
+        assertThat(specs.map { it.name }).containsExactly(
+            "look_around", "get_player", "roll_dice", "move_player", "take_item",
+            "use_item", "give_item", "change_hp", "talk_to_npc", "set_quest_flag", "spawn_side_quest",
+        )
+        val spawn = specs.single { it.name == "spawn_side_quest" }
+        assertThat(spawn.inputSchema["properties"]!!.jsonObject.keys).containsExactly("hint")
+        assertThat(spawn.inputSchema["required"]!!.jsonArray.map { it.jsonPrimitive.content }).containsExactly("hint")
+        assertThat(spawn.description).contains("expensive", "rarely", "never to replace the main quest")
+    }
+
+    @Test
+    fun `spawn_side_quest forges an area, merges it into the live world and describes it`() {
+        val result = questTools(RoutingLlmClient(SideQuestFixtures.answer())).spawn()
+
+        assertThat(result.isError).isFalse()
+        val json = result.json()
+        assertThat(json["ok"]!!.jsonPrimitive.content).isEqualTo("true")
+        assertThat(json["title"]!!.jsonPrimitive.content).isEqualTo("The Widow's Ring")
+        assertThat(json["objective"]!!.jsonPrimitive.content).isEqualTo(SideQuestFixtures.idea.objective)
+        assertThat(json["connected_to"]!!.jsonPrimitive.content).isEqualTo("village_green")
+        assertThat(json["new_locations"]!!.jsonArray.map { it.jsonObject }).containsExactly(
+            buildJsonObject { put("location_id", "old_well"); put("name", "Old Well") },
+            buildJsonObject { put("location_id", "well_bottom"); put("name", "Bottom of the Well") },
+        )
+        assertThat(json["new_items"]!!.jsonArray.map { it.jsonObject["item_id"]!!.jsonPrimitive.content }).containsExactly("widow_ring", "bucket_rope")
+        assertThat(json["new_npcs"]!!.jsonArray.single().jsonObject).isEqualTo(
+            buildJsonObject { put("npc_id", "widow_mara"); put("name", "Mara the widow") },
+        )
+
+        val world = questSession.state.world
+        assertThat(world.locations.keys).contains(LocationId("old_well"), LocationId("well_bottom"))
+        assertThat(world.location(LocationId("village_green")).exitTo(LocationId("old_well"))).isNotNull()
+        assertThat(events.last()).isEqualTo(
+            TraceEvent.StateChanged("area_added", "old_well, well_bottom (from village_green), items widow_ring, bucket_rope, npcs widow_mara"),
+        )
+    }
+
+    @Test
+    fun `spawn_side_quest stops after the session limit, without calling the model`() {
+        val llm = RoutingLlmClient(SideQuestFixtures.answer())
+        val tools = questTools(llm, maxSideQuests = 1)
+        assertThat(tools.spawn().isError).isFalse()
+        val calls = llm.requests.size
+        val state = questSession.state
+
+        val refused = tools.spawn()
+
+        assertThat(refused.isError).isTrue()
+        assertThat(refused.content).isEqualTo("No more side quests in this session (max 1).")
+        assertThat(llm.requests).hasSize(calls)
+        assertThat(questSession.state).isEqualTo(state)
+    }
+
+    @Test
+    fun `a forge failure is an error result, changes nothing and does not count against the limit`() {
+        var broken = true
+        val working = SideQuestFixtures.answer()
+        val llm = RoutingLlmClient { request ->
+            if (broken) working(request).copy(stopReason = StopReason.MaxTokens) else working(request)
+        }
+        val tools = questTools(llm, maxSideQuests = 1)
+
+        val failed = tools.spawn()
+
+        assertThat(failed.isError).isTrue()
+        assertThat(failed.content).contains("No side quest was created", "max_tokens")
+        assertThat(questSession.state).isEqualTo(SideQuestFixtures.state)
+
+        broken = false
+        assertThat(tools.spawn().isError).isFalse()
     }
 }

@@ -11,6 +11,10 @@ import dungeonloop.domain.ItemId
 import dungeonloop.domain.LocationId
 import dungeonloop.domain.NpcId
 import dungeonloop.domain.RuleResult
+import dungeonloop.domain.addArea
+import dungeonloop.workflow.sidequest.SideQuest
+import dungeonloop.workflow.sidequest.SideQuestForge
+import dungeonloop.workflow.sidequest.SideQuestOutcome
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -26,9 +30,18 @@ import kotlinx.serialization.json.putJsonObject
  * The Game Master's tools. Each one validates its input, asks the domain to apply a rule and
  * returns JSON. The model never changes the state directly: a refused rule comes back as an error.
  * Schemas are written out by hand: this is exactly what the model sees.
+ *
+ * With [sideQuests], an 11th tool, spawn_side_quest, runs that workflow: at most [maxSideQuests]
+ * successful spawns per session (per instance).
  */
-class GameMasterTools(private val session: GameSession) {
+class GameMasterTools(
+    private val session: GameSession,
+    private val sideQuests: SideQuestForge? = null,
+    private val maxSideQuests: Int = 2,
+) {
     private val state: GameState get() = session.state
+
+    private var sideQuestsSpawned = 0
 
     fun registry() = ToolRegistry(
         listOf(
@@ -167,8 +180,56 @@ class GameMasterTools(private val session: GameSession) {
                        "required":["key","value"]}""",
                 ),
             ) { args -> change(state.setFlag(args.string("key"), args.string("value"))) { JsonObject(mapOf("flags" to flagsJson())) } },
-        ),
+        ) + listOfNotNull(sideQuests?.let(::spawnSideQuest)),
     )
+
+    /** An agent calling a workflow as a tool: the forge proposes an area, the domain merges it. */
+    private fun spawnSideQuest(forge: SideQuestForge) = ToolDef(
+        "spawn_side_quest",
+        "Create a short optional side quest: a small new area (1 to 3 locations, with items and maybe an NPC) connected to " +
+            "the player's current location. Use it when the player looks for something new to do or explores beyond the known " +
+            "world. It is expensive (several LLM calls): use it rarely, at most once per player request, and never to replace " +
+            "the main quest. Returns the quest and the new ids: describe the new area only from this result.",
+        schema(
+            """{"type":"object","properties":{
+                "hint":{"type":"string","description":"What the player is looking for, in a few words, e.g. 'something to do in the village'."}},
+               "required":["hint"]}""",
+        ),
+    ) { args ->
+        if (sideQuestsSpawned >= maxSideQuests) {
+            ToolOutput.Error("No more side quests in this session (max $maxSideQuests).")
+        } else {
+            when (val outcome = forge.forge(args.string("hint"), state)) {
+                is SideQuestOutcome.Failed -> ToolOutput.Error(
+                    "No side quest was created (nothing changed): ${outcome.reason}." +
+                        outcome.errors.joinToString("") { "\n- $it" },
+                )
+                is SideQuestOutcome.Ready -> when (val applied = session.apply(state.addArea(outcome.quest.area))) {
+                    is RuleResult.Violated -> ToolOutput.Error(applied.violation.message)
+                    is RuleResult.Ok -> {
+                        sideQuestsSpawned++
+                        ToolOutput.Ok(sideQuestView(outcome.quest).toString())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sideQuestView(quest: SideQuest): JsonObject = buildJsonObject {
+        put("ok", true)
+        put("title", quest.title)
+        put("objective", quest.objective)
+        put("connected_to", quest.area.anchor.value)
+        putJsonArray("new_locations") {
+            quest.area.locations.forEach { addJsonObject { put("location_id", it.id.value); put("name", it.name) } }
+        }
+        putJsonArray("new_items") {
+            quest.area.items.forEach { addJsonObject { put("item_id", it.id.value); put("name", it.name) } }
+        }
+        putJsonArray("new_npcs") {
+            quest.area.npcs.forEach { addJsonObject { put("npc_id", it.id.value); put("name", it.name) } }
+        }
+    }
 
     /** Applies a rule through the session: on success, "ok" + the given view; on failure, the violation. */
     private fun change(result: RuleResult<Change>, view: (GameEvent) -> JsonObject): ToolOutput =
