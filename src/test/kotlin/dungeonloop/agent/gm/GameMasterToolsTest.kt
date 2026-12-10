@@ -1,6 +1,7 @@
 package dungeonloop.agent.gm
 
 import dungeonloop.domain.Dice
+import dungeonloop.domain.ItemId
 import dungeonloop.domain.LocationId
 import dungeonloop.domain.TestWorld
 import dungeonloop.llm.ContentBlock
@@ -28,10 +29,10 @@ class GameMasterToolsTest {
     private fun ContentBlock.ToolResult.json() = Json.parseToJsonElement(content).jsonObject
 
     @Test
-    fun `exposes the nine GM tools with explicit object schemas`() {
+    fun `exposes the ten GM tools with explicit object schemas`() {
         assertThat(tools.specs.map { it.name }).containsExactly(
             "look_around", "get_player", "roll_dice", "move_player", "take_item",
-            "use_item", "change_hp", "talk_to_npc", "set_quest_flag",
+            "use_item", "give_item", "change_hp", "talk_to_npc", "set_quest_flag",
         )
         tools.specs.forEach { spec ->
             assertThat(spec.inputSchema["type"]!!.jsonPrimitive.content).isEqualTo("object")
@@ -115,5 +116,31 @@ class GameMasterToolsTest {
         val result = call("use_item", buildJsonObject { put("item_id", "rock"); put("target", "window") }).json()
 
         assertThat(result["effect"]!!.jsonPrimitive.content).isEqualTo("no mechanical effect")
+    }
+
+    @Test
+    fun `giving an item to an NPC here removes it from the inventory and is traced`() {
+        call("take_item", buildJsonObject { put("item_id", "rock") })
+        call("move_player", buildJsonObject { put("location_id", "cellar") })
+
+        val result = call("give_item", buildJsonObject { put("item_id", "rock"); put("npc_id", "guard") })
+
+        assertThat(result.isError).isFalse()
+        val json = result.json()
+        assertThat(json["ok"]!!.jsonPrimitive.content).isEqualTo("true")
+        assertThat(json["given_to"]!!.jsonPrimitive.content).isEqualTo("guard")
+        assertThat(json["inventory"]!!.jsonArray).isEmpty()
+        assertThat(session.state.player.inventory).doesNotContain(ItemId("rock"))
+        assertThat(events.last()).isEqualTo(TraceEvent.StateChanged("item_given", "rock -> guard"))
+    }
+
+    @Test
+    fun `giving an item the player does not carry is an error result, and nothing changes`() {
+        val result = call("give_item", buildJsonObject { put("item_id", "rock"); put("npc_id", "guard") })
+
+        assertThat(result.isError).isTrue()
+        assertThat(result.content).contains("does not carry 'rock'", "Inventory: empty")
+        assertThat(session.state).isEqualTo(TestWorld.start())
+        assertThat(events).isEmpty()
     }
 }

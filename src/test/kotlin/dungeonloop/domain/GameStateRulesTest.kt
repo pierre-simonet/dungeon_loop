@@ -120,6 +120,55 @@ class GameStateRulesTest {
     }
 
     @Nested
+    inner class Giving {
+        private fun at(location: LocationId, carrying: Set<ItemId>, hp: Int = 10): GameState =
+            TestWorld.start(hp = hp).let { it.copy(player = it.player.copy(location = location, inventory = carrying)) }
+
+        @Test
+        fun `gives an item to an NPC who is here, and the item leaves play`() {
+            val before = TestWorld.start().take(ROCK).ok().state.move(CELLAR).ok().state
+
+            val change = before.give(ROCK, GUARD).ok()
+
+            assertThat(change.state.player.inventory).doesNotContain(ROCK)
+            assertThat(change.state.world).isEqualTo(before.world)
+            assertThat(change.event).isEqualTo(GameEvent.ItemGiven(item = ROCK, npc = GUARD))
+        }
+
+        @Test
+        fun `cannot give an item the player does not carry`() {
+            assertThat(at(CELLAR, carrying = emptySet()).give(ROCK, GUARD).violation())
+                .isEqualTo(RuleViolation.ItemNotInInventory(item = ROCK, inventory = emptyList()))
+        }
+
+        @Test
+        fun `cannot give to an unknown NPC, and lists who is here`() {
+            assertThat(at(CELLAR, carrying = setOf(ROCK)).give(ROCK, NpcId("dragon")).violation())
+                .isEqualTo(RuleViolation.UnknownNpc(npc = NpcId("dragon"), present = listOf(GUARD)))
+        }
+
+        @Test
+        fun `cannot give to an NPC who is elsewhere`() {
+            assertThat(at(HALL, carrying = setOf(ROCK)).give(ROCK, GUARD).violation())
+                .isEqualTo(RuleViolation.NpcNotHere(npc = GUARD, location = HALL, present = emptyList()))
+        }
+
+        @Test
+        fun `refuses to give away the quest item and says why`() {
+            val violation = at(CELLAR, carrying = setOf(STONE)).give(STONE, GUARD).violation()
+
+            assertThat(violation).isEqualTo(RuleViolation.QuestItemNeeded(STONE))
+            assertThat(violation.message).contains("quest", "goal location")
+        }
+
+        @Test
+        fun `a dead player cannot give anything`() {
+            assertThat(at(CELLAR, carrying = setOf(ROCK), hp = 0).give(ROCK, GUARD).violation())
+                .isInstanceOf(RuleViolation.GameIsOver::class.java)
+        }
+    }
+
+    @Nested
     inner class HitPoints {
         @Test
         fun `damage and healing are clamped between 0 and max`() {

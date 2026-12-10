@@ -72,6 +72,17 @@ data class GameState(
         }
     }
 
+    /** Hands an inventory item to an NPC who is here (bribe, trade, gift). The item leaves play. */
+    fun give(item: ItemId, npc: NpcId): RuleResult<Change> {
+        gameOver()?.let { return violated(it) }
+        if (item !in player.inventory) {
+            return violated(RuleViolation.ItemNotInInventory(item, player.inventory.toList()))
+        }
+        npcHere(npc).let { if (it is RuleResult.Violated) return it }
+        if (item == world.goal.item) return violated(RuleViolation.QuestItemNeeded(item))
+        return ok(Change(copy(player = player.copy(inventory = player.inventory - item)), GameEvent.ItemGiven(item, npc)))
+    }
+
     fun changeHp(delta: Int, reason: String): RuleResult<Change> {
         gameOver()?.let { return violated(it) }
         if (delta == 0 || delta !in -MAX_HP_DELTA..MAX_HP_DELTA) return violated(RuleViolation.InvalidHpDelta(delta))

@@ -92,7 +92,8 @@ class GameMasterTools(private val session: GameSession) {
             ToolDef(
                 "use_item",
                 "Use an item from the inventory, optionally on a target. Returns the mechanical effect " +
-                    "('no mechanical effect' means it is pure narration: describe it yourself).",
+                    "('no mechanical effect' means it is pure narration: describe it yourself). " +
+                    "Handing an item to someone (bribe, trade, gift) is not a use: call give_item instead.",
                 schema(
                     """{"type":"object","properties":{
                         "item_id":{"type":"string","description":"Id of an item in the player's inventory."},
@@ -102,6 +103,22 @@ class GameMasterTools(private val session: GameSession) {
             ) { args ->
                 change(state.use(ItemId(args.string("item_id")), args.optionalString("target"))) { event ->
                     JsonObject(mapOf("effect" to JsonPrimitive((event as GameEvent.ItemUsed).effect)) + playerView())
+                }
+            },
+
+            ToolDef(
+                "give_item",
+                "Hand an item from the player's inventory to an NPC who is here (bribe, trade, gift). " +
+                    "The item leaves the inventory. Use the exact ids from get_player / look_around.",
+                schema(
+                    """{"type":"object","properties":{
+                        "item_id":{"type":"string","description":"Id of an item in the player's inventory."},
+                        "npc_id":{"type":"string","description":"Id of an NPC present in the current location."}},
+                       "required":["item_id","npc_id"]}""",
+                ),
+            ) { args ->
+                change(state.give(ItemId(args.string("item_id")), NpcId(args.string("npc_id")))) { event ->
+                    JsonObject(mapOf("given_to" to JsonPrimitive((event as GameEvent.ItemGiven).npc.value)) + playerView())
                 }
             },
 

@@ -47,6 +47,11 @@ sealed interface RuleViolation {
             "'$item' has no effect in '$location'. It can be used in: ${usableAt.joinToString()}."
     }
 
+    data class QuestItemNeeded(val item: ItemId) : RuleViolation {
+        override val message get() =
+            "'$item' is needed for the quest and cannot be given away. Keep it and bring it to the quest's goal location instead."
+    }
+
     data class InvalidHpDelta(val delta: Int) : RuleViolation {
         override val message get() = "HP delta $delta is invalid: it must be non-zero and between -$MAX_HP_DELTA and $MAX_HP_DELTA."
     }

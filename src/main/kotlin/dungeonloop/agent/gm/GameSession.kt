@@ -32,6 +32,7 @@ fun GameEvent.toTrace(): TraceEvent.StateChanged = when (this) {
     is GameEvent.Moved -> TraceEvent.StateChanged("moved", "$from -> $to")
     is GameEvent.ItemTaken -> TraceEvent.StateChanged("item_taken", "$item (from $from)")
     is GameEvent.ItemUsed -> TraceEvent.StateChanged("item_used", "$item${target?.let { " on '$it'" }.orEmpty()}: $effect")
+    is GameEvent.ItemGiven -> TraceEvent.StateChanged("item_given", "$item -> $npc")
     is GameEvent.HpChanged -> TraceEvent.StateChanged("hp_changed", "$old -> $new ($reason)")
     is GameEvent.FlagSet -> TraceEvent.StateChanged("flag_set", "$key=$value")
 }
