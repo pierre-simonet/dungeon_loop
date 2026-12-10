@@ -8,9 +8,10 @@ and in a JSONL file.
 |---|---|---|
 | 1 | Agent loop: the Game Master (model in charge) on a hardcoded world | done |
 | 2 | Workflow: the Adventure Forge generates worlds (code in charge) | done |
-| 3 | Combining both, and comparing an agent GM with a workflow GM | - |
+| 3 | Combining both: router, rules lawyer, a workflow as an agent's tool, an agent GM vs a workflow GM, bench | done |
 
-Docs: [01 - the agent loop](docs/01-agent-loop.md), [02 - the workflow](docs/02-workflow.md)
+Docs: [01 - the agent loop](docs/01-agent-loop.md), [02 - the workflow](docs/02-workflow.md),
+[03 - combining them](docs/03-combining.md)
 
 ## Requirements
 - JDK 21+ to run the jar. Gradle provisions a JDK 21 toolchain for the build if needed.
@@ -35,13 +36,23 @@ On Windows use `gradlew.bat`. Override any setting on the command line:
 java -jar build/libs/dungeon-loop.jar --dungeon.dice-seed=42 --dungeon.trace.level=full
 ./gradlew bootRun --console=plain -q --args='--dungeon.dice-seed=42'
 ```
+Bench mode (real API calls: it costs money) replays a scenario against both Game Masters and prints a
+comparison table:
+```bash
+java -jar build/libs/dungeon-loop.jar --bench scenarios/moonstone.txt
+```
 
 ## Playing
-Type what your character does, in free form. Each line is **one turn of the Game Master's agent loop**:
+Type what your character does, in free form. Each line goes through the **turn pipeline**: a cheap
+**router** first (a question about your state is answered from the game state, an off-topic request is
+declined, an action goes on), then **one turn of the Game Master** (the agent loop by default, or the
+workflow GM after `/engine workflow`), then the **rules lawyer**, which checks the narration against the
+state changes that really happened and sends a mismatch back to the Game Master once:
 ```
 > I look around
 > I pick up the lantern and the coin, then head into the forest
 > I offer the goblin my silver coin to let me pass
+> What am I carrying?                       (answered by the router: no Game Master turn)
 ```
 Or generate a new adventure first with `/new <theme>` (the Adventure Forge workflow), e.g.
 `/new haunted lighthouse`, and come back to it later with `/load haunted-lighthouse`.
@@ -52,7 +63,9 @@ Or generate a new adventure first with `/new <theme>` (the Adventure Forge workf
 | `/load [name]` | Without a name: list the saved adventures. With one: play it (`sample` = the built-in Moonstone). Files are validated like the Forge's output: a tampered file is refused |
 | `/help` | Help |
 | `/state` | Game state, straight from the domain: location, exits, items, HP, inventory, flags |
-| `/stats` | LLM calls, tokens (total input, of which cache read / cache write; output), cost, tool calls and errors, aborts, per component and for the session. Also shows the token budget |
+| `/stats` | LLM calls, tokens (total input, of which cache read / cache write; output), cost, tool calls and errors, aborts, per component and for the session. Also the token budget, what the router saved and the rules lawyer's checks |
+| `/engine [agent\|workflow]` | Which Game Master plays: the agent loop (the model drives, through tools) or the workflow (the code drives: classify, roll, resolve, apply, narrate). The game state is shared; each keeps its own memory of past turns |
+| `/lawyer [on\|off]` | The rules lawyer, on by default |
 | `/trace off\|summary\|full` | Trace verbosity. `full` also prints the system prompt (once) and the exact messages sent with every call |
 | `/quit` | Leave. Also `/exit`, or a bare `quit` / `exit` alone on the line (any case). `exit the chapel` still goes to the Game Master |
 
@@ -78,6 +91,12 @@ Or generate a new adventure first with `/new <theme>` (the Adventure Forge workf
 | `forge.pass-score` | `7.0` | Mean of the critic's coherence, fun and solvability (1-10). Raise it (e.g. `8.5`) to watch the fixer work |
 | `forge.effort` / `forge.max-tokens` / `forge.thinking-display` | `low` / `16000` / `summarized` | Request settings of every Forge call |
 | `forge.dir` | `adventures` | Where `/new` saves and `/load` reads (git-ignored) |
+| `router.enabled` | `true` | The router in front of the Game Master (model: `models.cheap`) |
+| `lawyer.enabled` | `true` | The rules lawyer after each turn (model: `models.cheap`). Toggle at runtime with `/lawyer` |
+| `engine.default` | `agent` | `agent` \| `workflow`. Switch at runtime with `/engine` |
+| `engine.workflow-effort` / `.workflow-max-tokens` / `.history-turns` | `low` / `16000` / `3` | The workflow GM's resolve and narrate calls, and how many recent turns it remembers |
+| `side-quest.max-per-session` | `2` | How many times the agent GM may call `spawn_side_quest` per game; `0` removes the tool |
+| `bench.seed` | `42` | Dice seed of `--bench` (both engines use the same one) |
 | `player.max-hp` | `20` | |
 | `dice-seed` | (random) | Fixed seed for reproducible dice |
 
@@ -87,13 +106,16 @@ model, stop reason, tokens, latency, cost, the thinking summary, each `>> tool_u
 arguments, each `<< tool_result` (errors in red), each `* state` change, aborts (`!!`) and running
 totals per turn and per session. During `/new`, the Forge adds `+ gate [forge.map#1] passed` (or `x ... failed`
 with the errors, in red), `= step ...` lines with their wall time, `~ critic ... -> 7.3 (pass >= 7.0): PASS|FAIL` and
-banners with the workflow's totals. Labels: `forge.map#2` = 2nd attempt, `forge.persona[snikt]` = the persona of Snikt. The tokens read `in 2,587 (cache read 2,356, write 229) out 140`:
+banners with the workflow's totals. Phase 3 adds `> route [router] META: ...`, `+ lawyer ... matches` or
+`x lawyer ... mismatch(es)` with the issues, and `<< REJECTED [engine.resolve] ...` for an action of the
+workflow GM that the domain refused. Labels: `forge.map#2` = 2nd attempt, `forge.persona[snikt]` = the persona of Snikt. The tokens read `in 2,587 (cache read 2,356, write 229) out 140`:
 `in` is the **total** input (uncached + cache read + cache write), followed by its cache breakdown.
 
 JSONL (`traces/<timestamp>.jsonl`): one object per event, with `ts` and `type`:
 `session_started`, `turn_started`, `llm_call` (full request and response, so you can measure how the
 context grows), `llm_call_failed`, `tool_executed`, `state_changed`, `loop_aborted`, `turn_ended`,
-and for the Forge: `workflow_started`, `gate_checked` (the errors, empty = passed), `critic_scored`,
+for Phase 3 `routed`, `lawyer_checked` and `action_rejected`, and for the Forge: `workflow_started`,
+`gate_checked` (the errors, empty = passed), `critic_scored`,
 `step_finished` (outcome and wall time), `workflow_ended`.
 In `response.usage`, `inputTokens` is only the **uncached** part: add `cacheReadInputTokens` and
 `cacheCreationInputTokens` to get the total. For example, with `jq`:
@@ -110,11 +132,15 @@ src/main/kotlin/dungeonloop/
   domain/    pure Kotlin: World, GameState (rules return RuleResult, never throw), Dice,
              WorldValidation (the Forge's gate: map / world / NPC rules, solvability over the real rules)
   llm/       LlmClient port + own message types; AnthropicLlmClient (the only SDK user)
-  agent/     AgentLoop.kt (the loop), Tools (registry, args), Conversation; gm/ = the Game Master
+  agent/     AgentLoop.kt (the loop), Tools (registry, args), Conversation; gm/ = the Game Master (GameEngine,
+             GameSession, the tools including spawn_side_quest)
   adventure/ the adventure file format (AdventureDoc), mapper to and from World, safe file repository
-  workflow/  GatedStep.kt (call, parse, validate, retry); forge/ = the Adventure Forge, its prompts and schemas
+  workflow/  GatedStep.kt (call, parse, validate, retry); forge/ = the Adventure Forge; routing/ = the router;
+             lawyer/ = the rules lawyer; sidequest/ = the mini forge behind spawn_side_quest;
+             engine/ = the workflow Game Master
+  play/      TurnPipeline: router -> engine -> rules lawyer
   trace/     Tracer port, TraceEvent, UsageMeter, PriceTable, TracingLlmClient, terminal + JSONL tracers
-  cli/       REPL, commands, Spring wiring, configuration, the sample world
+  cli/       REPL, commands, Game / GameFactory (both engines on one session), the bench, Spring wiring, the sample world
 ```
 Tests use `ScriptedLlmClient` (replays canned responses in order) and `RoutingLlmClient` (answers by
 request, safe for parallel calls), both in the test sources; they record every request.
