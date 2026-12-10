@@ -79,7 +79,7 @@ internal fun retryPrompt(errors: List<String>): String =
 private fun StopReason.describe(): String = when (this) {
     StopReason.EndTurn -> "end_turn"
     StopReason.ToolUse -> "tool_use"
-    StopReason.MaxTokens -> "max_tokens (the JSON was cut off: raise dungeon.forge.max-tokens)"
+    StopReason.MaxTokens -> "max_tokens (the JSON was cut off: raise this step's max-tokens setting)"
     is StopReason.Refusal -> "a refusal${category?.let { " ($it)" }.orEmpty()}"
     is StopReason.Other -> raw
 }

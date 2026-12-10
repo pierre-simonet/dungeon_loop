@@ -14,7 +14,7 @@ logging:
 dungeon:
   models:
     game-master: claude-sonnet-5-5   # the agent loop
-    cheap: claude-haiku-5-5          # the Forge's critic and NPC personas; routing (Phase 3)
+    cheap: claude-haiku-5-5          # router, rules lawyer, workflow GM's classifier, Forge critic and personas
     forge: claude-sonnet-5-5         # the Forge's writer: premise, map, placement, fixer
 
   # Estimated cost, USD per million tokens. List prices as of 2026-12: check them on Anthropic's
@@ -62,5 +62,20 @@ dungeon:
     effort: low                    # one structured JSON answer per call: little reasoning needed
     thinking-display: summarized
     dir: adventures                # one <slug>.json per adventure (git-ignored)
+
+  # Phase 3: combining agents and workflows
+  router:
+    enabled: true                  # a cheap call in front of the engine: META / ACTION / OFF_TOPIC
+  lawyer:
+    enabled: true                  # check each narration against the turn's state changes (/lawyer on|off)
+  engine:
+    default: agent                 # agent (the model drives, tools) | workflow (the code drives) - /engine
+    workflow-effort: low           # the workflow GM's resolve and narrate calls
+    workflow-max-tokens: 16000
+    history-turns: 3               # recent turns the workflow GM remembers
+  side-quest:
+    max-per-session: 2             # spawn_side_quest calls allowed per game; 0 removes the tool
+  bench:
+    seed: 42                       # dice seed for --bench scenarios/<file>.txt
 
   # dice-seed: 42                  # uncomment for reproducible dice

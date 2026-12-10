@@ -44,7 +44,12 @@ class AdventureCommandsTest {
             terminal, tracer, terminalTracer, jsonl, meter,
             llm = TracingLlmClient(model, tracer, PriceTable(emptyMap())),
             anthropic = AnthropicLlmClient(client = null),
-            props = DungeonProperties(diceSeed = 1, forge = DungeonProperties.Forge(dir = adventures.toString())),
+            props = DungeonProperties(
+                diceSeed = 1,
+                forge = DungeonProperties.Forge(dir = adventures.toString()),
+                router = DungeonProperties.Routing(enabled = false),
+                lawyer = DungeonProperties.Lawyer(enabled = false),
+            ),
         )
         jsonl.use { repl.run(DefaultApplicationArguments()) }
         return recorder.output()

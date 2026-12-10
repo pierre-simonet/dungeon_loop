@@ -10,17 +10,12 @@ import com.github.ajalt.mordant.terminal.Terminal
 import dungeonloop.adventure.AdventureRepository
 import dungeonloop.agent.TokenBudget
 import dungeonloop.agent.TurnOutcome
-import dungeonloop.agent.gm.GameMaster
-import dungeonloop.agent.gm.GameMasterSettings
-import dungeonloop.agent.gm.GameSession
-import dungeonloop.domain.Dice
-import dungeonloop.domain.GameState
 import dungeonloop.domain.World
 import dungeonloop.llm.AnthropicLlmClient
 import dungeonloop.llm.LlmClient
+import dungeonloop.play.PlayResult
 import dungeonloop.trace.JsonlTracer
 import dungeonloop.trace.TerminalTracer
-import dungeonloop.trace.TraceEvent
 import dungeonloop.trace.Tracer
 import dungeonloop.trace.UsageMeter
 import dungeonloop.trace.safeForTerminal
@@ -32,7 +27,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 import java.nio.file.Path
 
-/** The interactive loop: read a line, run a command or a GM turn, print, repeat. */
+/** The interactive loop: read a line, run a command or a turn (router -> engine -> rules lawyer), print, repeat. */
 @Component
 @ConditionalOnProperty(name = ["dungeon.repl.enabled"], havingValue = "true", matchIfMissing = true)
 class Repl(
@@ -47,6 +42,8 @@ class Repl(
 ) : ApplicationRunner {
 
     private val budget = TokenBudget(props.agent.sessionTokenBudget) { meter.session.usage.totalTokens }
+    private val factory = GameFactory(props)
+    private val pipeline = factory.pipeline(llm, tracer, budget)
     private val adventuresDir = Path.of(props.forge.dir)
     private val forge = AdventureForge(
         llm,
@@ -64,12 +61,13 @@ class Repl(
             thinkingDisplay = props.forge.thinkingDisplay,
         ),
     )
-    private val commands =
-        Commands(terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir)
-    private lateinit var gm: GameMaster
+    private val commands = Commands(
+        terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir, pipeline,
+    )
+    private lateinit var game: Game
 
     override fun run(args: ApplicationArguments) {
-        gm = newGame(SampleWorld.world)
+        game = newGame(SampleWorld.world)
         intro()
         while (true) {
             terminal.print(bold("\n> "))
@@ -77,37 +75,26 @@ class Repl(
             when {
                 input.isEmpty() -> continue
                 input.lowercase() in BARE_QUIT_WORDS -> break
-                input.startsWith("/") -> when (val result = commands.handle(input, gm)) {
+                input.startsWith("/") -> when (val result = commands.handle(input, game)) {
                     CommandResult.Quit -> break
                     CommandResult.Continue -> Unit
                     is CommandResult.StartGame -> {
-                        gm = newGame(result.world)
+                        game = newGame(result.world, engine = game.engineName)
                         intro()
                     }
                 }
-                gm.session.state.isOver -> terminal.println(yellow("The adventure is over. /state to review it, /quit to leave."))
+                game.session.state.isOver -> terminal.println(yellow("The adventure is over. /state to review it, /quit to leave."))
                 else -> playTurn(input)
             }
         }
         terminal.println(gray("Trace saved to ${jsonlTracer.path}. Farewell!"))
     }
 
-    private fun newGame(world: World): GameMaster {
-        val dice = props.diceSeed?.let { Dice.seeded(it) } ?: Dice.unseeded()
-        val session = GameSession(GameState.start(world, maxHp = props.player.maxHp), dice, tracer)
-        val settings = GameMasterSettings(
-            model = props.models.gameMaster,
-            maxIterations = props.agent.maxIterations,
-            maxTokens = props.agent.maxTokens,
-            effort = props.agent.effort,
-            thinkingDisplay = props.agent.thinkingDisplay,
-        )
-        tracer.record(TraceEvent.SessionStarted(world.title, mapOf("game_master" to props.models.gameMaster)))
-        return GameMaster(session, llm, tracer, budget, settings)
-    }
+    private fun newGame(world: World, engine: String? = null): Game =
+        factory.newGame(world, llm, tracer, budget).also { new -> engine?.let(new::switchTo) }
 
     private fun intro() {
-        val world = gm.session.state.world
+        val world = game.session.state.world
         terminal.println(bold("\n=== ${world.title.safeForTerminal()} ==="))
         narrate(world.intro)
         terminal.println(yellow("Quest: ${world.goal.description.safeForTerminal()}"))
@@ -115,24 +102,34 @@ class Repl(
             terminal.println(red("No API key: set $API_KEY_VARIABLE or put it in ${DOT_ENV_FILE.toAbsolutePath()}."))
             terminal.println(red("Commands work, but the Game Master cannot answer."))
         }
-        terminal.println(gray("Type /help for commands. Trace: ${jsonlTracer.path}"))
+        terminal.println(gray("Engine: ${game.engineName} (/engine to switch). Type /help for commands. Trace: ${jsonlTracer.path}"))
     }
 
     private fun playTurn(input: String) {
-        val outcome = try {
-            gm.play(input)
+        val result = try {
+            pipeline.play(input, game.engine)
         } catch (e: RuntimeException) {
-            terminal.println(red("Internal error: ${e.javaClass.simpleName}: ${e.message}"))
+            terminal.println(red("Internal error: ${e.javaClass.simpleName}: ${e.message?.safeForTerminal()}"))
             return
         }
-        when (outcome) {
-            is TurnOutcome.Completed -> narrate(outcome.narration)
-            is TurnOutcome.Aborted -> {
-                if (outcome.partialText.isNotBlank()) narrate(outcome.partialText)
-                terminal.println(red("[turn aborted: ${outcome.reason.description}]"))
+        when (result) {
+            is PlayResult.Answered -> {
+                narrate(result.reply)
+                terminal.println(gray("(${result.route.name.lowercase()}: answered by the router, no Game Master turn)"))
+            }
+            is PlayResult.Played -> {
+                game.turnPlayed()
+                when (val outcome = result.outcome) {
+                    is TurnOutcome.Completed -> narrate(outcome.narration)
+                    is TurnOutcome.Aborted -> {
+                        if (outcome.partialText.isNotBlank()) narrate(outcome.partialText)
+                        terminal.println(red("[turn aborted: ${outcome.reason.description}]"))
+                    }
+                }
+                if (result.corrected) terminal.println(gray("(narration corrected after the rules lawyer's check)"))
             }
         }
-        val state = gm.session.state
+        val state = game.session.state
         when {
             state.isQuestComplete -> terminal.println((green + bold)("\n*** QUEST COMPLETE ***"))
             state.player.isDead -> terminal.println((red + bold)("\n*** YOU DIED ***"))

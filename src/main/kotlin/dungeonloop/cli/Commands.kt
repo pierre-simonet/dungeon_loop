@@ -13,11 +13,12 @@ import dungeonloop.adventure.DocMapping
 import dungeonloop.adventure.LoadResult
 import dungeonloop.adventure.toWorld
 import dungeonloop.agent.TokenBudget
-import dungeonloop.agent.gm.GameMaster
 import dungeonloop.domain.ItemId
 import dungeonloop.domain.NpcId
 import dungeonloop.domain.World
 import dungeonloop.domain.validatePlayable
+import dungeonloop.play.LawyerMode
+import dungeonloop.play.TurnPipeline
 import dungeonloop.trace.TraceLevel
 import dungeonloop.trace.TerminalTracer
 import dungeonloop.trace.Totals
@@ -49,13 +50,16 @@ class Commands(
     private val forge: AdventureForge,
     private val adventures: AdventureRepository,
     private val adventuresDir: Path,
+    private val pipeline: TurnPipeline,
 ) {
-    fun handle(input: String, gm: GameMaster): CommandResult {
+    fun handle(input: String, game: Game): CommandResult {
         val command = input.trim().substringBefore(' ').lowercase()
         val argument = input.trim().substringAfter(' ', missingDelimiterValue = "").trim()
         when (command) {
             "/help" -> help()
-            "/state" -> state(gm)
+            "/state" -> state(game)
+            "/engine" -> engine(game, argument.ifEmpty { null })
+            "/lawyer" -> lawyer(argument.ifEmpty { null })
             "/stats" -> stats()
             "/trace" -> trace(argument.ifEmpty { null })
             "/new" -> return new(argument)
@@ -144,13 +148,15 @@ class Commands(
             |  /state                     the game state, straight from the domain
             |  /stats                     tokens, cost and calls per component
             |  /trace off|summary|full    trace verbosity (full also prints the exact messages sent)
+            |  /engine [agent|workflow]   which Game Master plays: the agent loop or the workflow (state is shared)
+            |  /lawyer [on|off]           the rules lawyer: check each narration against the state changes
             |  /quit                      leave (also: quit, exit)
             """.trimMargin(),
         )
     }
 
-    private fun state(gm: GameMaster) {
-        val state = gm.session.state
+    private fun state(game: Game) {
+        val state = game.session.state
         val world = state.world
         val here = state.currentLocation
         val quest = when {
@@ -160,7 +166,7 @@ class Commands(
         }
         fun items(ids: Collection<ItemId>) = ids.joinToString { "${world.items.getValue(it).name.safeForTerminal()} ($it)" }.ifEmpty { "-" }
         fun npcs(ids: Collection<NpcId>) = ids.joinToString { "${world.npcs.getValue(it).name.safeForTerminal()} ($it)" }.ifEmpty { "-" }
-        terminal.println(bold("${world.title.safeForTerminal()} - after turn ${gm.turn}"))
+        terminal.println(bold("${world.title.safeForTerminal()} - after turn ${game.turns}"))
         terminal.println("Quest:     ${world.goal.description.safeForTerminal()} [$quest]")
         terminal.println("Location:  ${here.name.safeForTerminal()} (${here.id})")
         terminal.println("  Exits:   ${here.exits.joinToString { "${it.to}${if (it.locked) " [locked]" else ""}" }}")
@@ -169,7 +175,7 @@ class Commands(
         terminal.println("Player:    HP ${state.player.hp}/${state.player.maxHp}")
         terminal.println("Inventory: ${items(state.player.inventory)}")
         terminal.println("Flags:     ${state.flags.entries.joinToString { "${it.key}=${it.value}" }.ifEmpty { "-" }.safeForTerminal()}")
-        terminal.println(gray("GM conversation: ${gm.session.conversation.messages.size} messages"))
+        terminal.println(gray("Engine: ${game.engineName} | agent GM conversation: ${game.session.conversation.messages.size} messages"))
     }
 
     private fun stats() {
@@ -193,6 +199,7 @@ class Commands(
                 "(${String.format(Locale.ROOT, "%.1f", 100.0 * used / budget.limit)}%)",
         )
         terminal.println(gray("Estimated from dungeon.pricing in application.yml. \"input\" is the total: it includes cache rd and cache wr."))
+        routing()
         terminal.println(gray("Trace file: $traceFile"))
     }
 
@@ -207,6 +214,55 @@ class Commands(
         } else {
             terminalTracer.level = parsed
             terminal.println(gray("Trace level: ${parsed.name.lowercase()}"))
+        }
+    }
+
+    private fun engine(game: Game, name: String?) {
+        if (name == null) {
+            terminal.println("Engine: ${game.engineName} (available: ${Game.ENGINES.joinToString()})")
+            return
+        }
+        if (!game.switchTo(name.lowercase())) {
+            terminal.println(red("Usage: /engine agent|workflow"))
+            return
+        }
+        terminal.println(gray("Engine: ${game.engineName}. The game state is shared; each engine keeps its own memory of past turns."))
+    }
+
+    private fun lawyer(setting: String?) {
+        when (setting?.lowercase()) {
+            null -> Unit
+            "on" -> pipeline.lawyerMode = LawyerMode.CORRECT
+            "off" -> pipeline.lawyerMode = LawyerMode.OFF
+            else -> {
+                terminal.println(red("Usage: /lawyer on|off"))
+                return
+            }
+        }
+        val mode = if (pipeline.lawyerMode == LawyerMode.OFF) "off" else "on (a mismatch is sent back to the engine once)"
+        terminal.println(gray("Rules lawyer: $mode"))
+    }
+
+    /** What the router saved: inputs answered without an engine turn, priced at the average engine turn. */
+    private fun routing() {
+        val routes = meter.routes
+        if (routes.isNotEmpty()) {
+            val total = routes.values.sum()
+            val avoided = total - (routes["ACTION"] ?: 0)
+            val components = meter.byComponent
+            val engineCost = components.filterKeys { it == "gm" || it.startsWith("engine.") }.values.sumOf { it.costUsd }
+            val routerCost = components["router"]?.costUsd ?: 0.0
+            val perTurn = if (meter.turnsPlayed > 0) engineCost / meter.turnsPlayed else null
+            val saved = perTurn?.let {
+                ": about ${money(it * avoided)} saved at the average engine turn cost of ${money(it)}, for ${money(routerCost)} of router calls"
+            } ?: ""
+            terminal.println(
+                "Router: $total input(s), " + routes.entries.joinToString { "${it.key} ${it.value}" } +
+                    ". $avoided engine turn(s) avoided$saved.",
+            )
+        }
+        if (meter.lawyerChecks > 0) {
+            terminal.println("Rules lawyer: ${meter.lawyerChecks} check(s), ${meter.lawyerMismatches} mismatch(es).")
         }
     }
 

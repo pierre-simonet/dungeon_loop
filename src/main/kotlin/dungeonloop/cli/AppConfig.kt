@@ -63,18 +63,18 @@ class AppConfig {
     /** The only LlmClient the app uses: every call goes through the trace. */
     @Bean
     @Primary
-    fun llmClient(anthropic: AnthropicLlmClient, tracer: Tracer, props: DungeonProperties) = TracingLlmClient(
-        anthropic,
-        tracer,
-        PriceTable(
-            props.pricing.mapValues { (_, p) ->
-                ModelPrice(
-                    inputPerMTok = p.input,
-                    outputPerMTok = p.output,
-                    cacheReadPerMTok = p.cacheRead,
-                    cacheWritePerMTok = p.cacheWrite,
-                )
-            },
-        ),
-    )
+    fun llmClient(anthropic: AnthropicLlmClient, tracer: Tracer, props: DungeonProperties) =
+        TracingLlmClient(anthropic, tracer, props.priceTable())
 }
+
+/** Prices from `dungeon.pricing` (also used by the bench, which traces each engine separately). */
+fun DungeonProperties.priceTable() = PriceTable(
+    pricing.mapValues { (_, p) ->
+        ModelPrice(
+            inputPerMTok = p.input,
+            outputPerMTok = p.output,
+            cacheReadPerMTok = p.cacheRead,
+            cacheWritePerMTok = p.cacheWrite,
+        )
+    },
+)

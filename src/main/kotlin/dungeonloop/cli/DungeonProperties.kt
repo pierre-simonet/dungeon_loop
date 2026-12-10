@@ -18,6 +18,11 @@ data class DungeonProperties(
     val ui: Ui = Ui(),
     val player: Player = Player(),
     val forge: Forge = Forge(),
+    val router: Routing = Routing(),
+    val lawyer: Lawyer = Lawyer(),
+    val engine: Engine = Engine(),
+    val sideQuest: SideQuest = SideQuest(),
+    val bench: Bench = Bench(),
     /** Fix the dice for reproducible sessions; empty = random. */
     val diceSeed: Long? = null,
 ) {
@@ -63,6 +68,26 @@ data class DungeonProperties(
         val thinkingDisplay: ThinkingDisplay = ThinkingDisplay.SUMMARIZED,
         val dir: String = "adventures",
     )
+
+    /** Phase 3: a cheap classifier in front of the engine (model: [Models.cheap]). */
+    data class Routing(val enabled: Boolean = true)
+
+    /** Phase 3: the rules lawyer checks each turn's narration (model: [Models.cheap]). Toggle with /lawyer. */
+    data class Lawyer(val enabled: Boolean = true)
+
+    /** Phase 3: which Game Master plays ("agent" or "workflow", switch with /engine), and the workflow GM's settings. */
+    data class Engine(
+        val default: String = "agent",
+        val workflowEffort: Effort = Effort.LOW,
+        val workflowMaxTokens: Int = 16_000,
+        val historyTurns: Int = 3,
+    )
+
+    /** Phase 3: the GM's spawn_side_quest tool (model: [Models.forge]); 0 disables the tool. */
+    data class SideQuest(val maxPerSession: Int = 2)
+
+    /** Phase 3: --bench scenarios/<file>.txt replays a scenario against both engines with this dice seed. */
+    data class Bench(val scenario: String? = null, val seed: Long = 42)
 
     enum class AnsiMode { AUTO, FORCE, NONE }
 }

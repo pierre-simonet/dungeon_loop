@@ -43,7 +43,7 @@ class ReplTest {
             terminal, tracer, terminalTracer, jsonl, meter,
             llm = TracingLlmClient(model, tracer, PriceTable(emptyMap())),
             anthropic = AnthropicLlmClient(client = null),
-            props = DungeonProperties(diceSeed = 1),
+            props = PHASE_1_PROPS,
         )
 
         jsonl.use { repl.run(DefaultApplicationArguments()) }
@@ -119,9 +119,18 @@ class ReplTest {
             terminal, tracer, terminalTracer, jsonl, meter,
             llm = TracingLlmClient(model, tracer, PriceTable(emptyMap())),
             anthropic = AnthropicLlmClient(client = null),
-            props = DungeonProperties(diceSeed = 1),
+            props = PHASE_1_PROPS,
         )
         jsonl.use { repl.run(DefaultApplicationArguments()) }
         return recorder
+    }
+
+    private companion object {
+        /** The Phase 1 setup: no router and no rules lawyer, so the scripted model only sees GM calls. */
+        val PHASE_1_PROPS = DungeonProperties(
+            diceSeed = 1,
+            router = DungeonProperties.Routing(enabled = false),
+            lawyer = DungeonProperties.Lawyer(enabled = false),
+        )
     }
 }

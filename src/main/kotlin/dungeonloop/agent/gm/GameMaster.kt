@@ -30,6 +30,7 @@ class GameMaster(
     private val budget: TokenBudget,
     settings: GameMasterSettings,
     sideQuests: SideQuestForge? = null,
+    maxSideQuests: Int = 2,
 ) : GameEngine {
     override val name = "agent"
 
@@ -37,7 +38,7 @@ class GameMaster(
         name = "gm",
         model = settings.model,
         systemPrompt = gameMasterPrompt(session.state.world, sideQuests = sideQuests != null),
-        tools = GameMasterTools(session, sideQuests).registry(),
+        tools = GameMasterTools(session, sideQuests, maxSideQuests).registry(),
         maxIterations = settings.maxIterations,
         maxTokens = settings.maxTokens,
         effort = settings.effort,
