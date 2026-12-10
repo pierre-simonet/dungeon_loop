@@ -57,6 +57,21 @@ state changes that really happened and sends a mismatch back to the Game Master 
 Or generate a new adventure first with `/new <theme>` (the Adventure Forge workflow), e.g.
 `/new haunted lighthouse`, and come back to it later with `/load haunted-lighthouse`.
 
+### Playing in French
+Start with `--dungeon.language=fr` (or `language: fr` in `application.yml`), or type `/language fr` in game:
+```bash
+java -jar build/libs/dungeon-loop.jar --dungeon.language=fr
+```
+Everything you read is then French: the story (both engines), the router's answers, adventures forged by
+`/new` and side quests, the menus and command replies, and the built-in adventure (*La Pierre de Lune de
+Brackenford*). You are addressed as *vous*. `/language` switches the menus at once; the story keeps the
+language it started in, and the next `/new` or `/load` (e.g. `/load sample`) starts in the new one.
+- What stays English: command names, the trace and the bench (developer views), and the AI's instructions,
+  which only gain one line asking for French (English prompts are unchanged).
+- A saved adventure records its language. One written in English and played in French keeps its place,
+  item and character names, so the story, `/state` and what you type agree; `/load` says so.
+- Accents shown as `?`: see [Troubleshooting](#troubleshooting).
+
 | Command | What it does (only `/new` calls the LLM) |
 |---|---|
 | `/new <theme>` | Forge a new adventure (premise, map, placement, NPC personas in parallel, critic and fixer rounds), save it to `adventures/<slug>.json` and start playing it. A failure keeps the current game |
@@ -66,6 +81,7 @@ Or generate a new adventure first with `/new <theme>` (the Adventure Forge workf
 | `/stats` | LLM calls, tokens (total input, of which cache read / cache write; output), cost, tool calls and errors, aborts, per component and for the session. Also the token budget, what the router saved and the rules lawyer's checks |
 | `/engine [agent\|workflow]` | Which Game Master plays: the agent loop (the model drives, through tools) or the workflow (the code drives: classify, roll, resolve, apply, narrate). The game state is shared; each keeps its own memory of past turns |
 | `/lawyer [on\|off]` | The rules lawyer, on by default |
+| `/language [en\|fr]` | Without an argument: the menus' and the story's languages. With one: the menus switch at once, the story at the next `/new` or `/load` |
 | `/trace off\|summary\|full` | Trace verbosity. `full` also prints the system prompt (once) and the exact messages sent with every call |
 | `/quit` | Leave. Also `/exit`, or a bare `quit` / `exit` alone on the line (any case). `exit the chapel` still goes to the Game Master |
 
@@ -99,6 +115,7 @@ Or generate a new adventure first with `/new <theme>` (the Adventure Forge workf
 | `bench.seed` | `42` | Dice seed of `--bench` (both engines use the same one) |
 | `player.max-hp` | `20` | |
 | `dice-seed` | (random) | Fixed seed for reproducible dice |
+| `language` | `en` | `en` \| `fr`: what the player reads at startup (story and menus). Switch at runtime with `/language` |
 
 ## The trace
 Terminal (`summary`): one line per LLM call (`[gm#2]` = the GM agent, 2nd call of the turn), with the
@@ -129,6 +146,7 @@ jq -c 'select(.type=="llm_call") | .response.usage as $u | {call: .caller, stop:
 ## Code layout
 ```
 src/main/kotlin/dungeonloop/
+  i18n/      Language (en, fr) and the one prompt line that asks for French
   domain/    pure Kotlin: World, GameState (rules return RuleResult, never throw), Dice,
              WorldValidation (the Forge's gate: map / world / NPC rules, solvability over the real rules)
   llm/       LlmClient port + own message types; AnthropicLlmClient (the only SDK user)
@@ -141,6 +159,7 @@ src/main/kotlin/dungeonloop/
   play/      TurnPipeline: router -> engine -> rules lawyer
   trace/     Tracer port, TraceEvent, UsageMeter, PriceTable, TracingLlmClient, terminal + JSONL tracers
   cli/       REPL, commands, Game / GameFactory (both engines on one session), the bench, Spring wiring, the sample world
+             (English and French), the message catalogs (Messages: EnglishMessages, FrenchMessages)
 ```
 Tests use `ScriptedLlmClient` (replays canned responses in order) and `RoutingLlmClient` (answers by
 request, safe for parallel calls), both in the test sources; they record every request.
