@@ -22,7 +22,13 @@ data class DungeonProperties(
 ) {
     data class Models(val gameMaster: String = "claude-sonnet-5-5", val cheap: String = "claude-haiku-5-5")
 
-    data class Price(val input: Double = 0.0, val output: Double = 0.0)
+    /** [cacheRead] / [cacheWrite] (yml: `cache-read` / `cache-write`): null = derived from [input]. */
+    data class Price(
+        val input: Double = 0.0,
+        val output: Double = 0.0,
+        val cacheRead: Double? = null,
+        val cacheWrite: Double? = null,
+    )
 
     data class Agent(
         val maxIterations: Int = 8,
@@ -35,7 +41,7 @@ data class DungeonProperties(
     data class Trace(val level: TraceLevel = TraceLevel.SUMMARY, val dir: String = "traces")
 
     /** [timeout] null = the SDK default (it scales with max_tokens). */
-    data class Llm(val promptCaching: Boolean = false, val timeout: Duration? = null, val maxRetries: Int = 2)
+    data class Llm(val promptCaching: Boolean = true, val timeout: Duration? = null, val maxRetries: Int = 2)
 
     data class Ui(val ansi: AnsiMode = AnsiMode.AUTO)
 

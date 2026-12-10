@@ -22,4 +22,11 @@ class ApplicationContextTest(
         assertThat(props.agent.effort).isEqualTo(Effort.MEDIUM)
         assertThat(llm).isInstanceOf(TracingLlmClient::class.java)
     }
+
+    @Test
+    fun `prompt caching is on by default and Sonnet has its own cache read price`() {
+        assertThat(props.llm.promptCaching).isTrue()
+        assertThat(props.pricing.getValue("claude-sonnet-5-5").cacheRead).isEqualTo(0.10)
+        assertThat(props.pricing.getValue("claude-haiku-5-5").cacheRead).isNull()
+    }
 }

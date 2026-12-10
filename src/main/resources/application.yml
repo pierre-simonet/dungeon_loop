@@ -16,15 +16,18 @@ dungeon:
     game-master: claude-sonnet-5-5   # the agent loop
     cheap: claude-haiku-5-5          # routing, critics, NPC personas (later phases)
 
-  # Estimated cost, USD per million tokens. Placeholders: fill them in from the current price list.
-  # Cache writes are priced at 1.25x input and cache reads at 0.1x input.
+  # Estimated cost, USD per million tokens. List prices as of 2026-12: check them on Anthropic's
+  # pricing page. Unless set, cache-write defaults to 1.25x input (5-minute TTL) and cache-read
+  # to 0.1x input.
   pricing:
     "[claude-sonnet-5-5]":
-      input: 0.0
-      output: 0.0
+      input: 2.0
+      output: 10.0
+      cache-read: 0.10             # 0.05x input, cheaper than the 0.1x default
     "[claude-haiku-5-5]":
-      input: 0.0
-      output: 0.0
+      # Above 100K prompt tokens Haiku 5.5 costs $0.50 / $2.50: not modeled here.
+      input: 0.10
+      output: 0.50
 
   agent:
     max-iterations: 8              # max LLM calls per player turn
@@ -38,7 +41,9 @@ dungeon:
     dir: traces                    # one JSONL file per session
 
   llm:
-    prompt-caching: false          # top-level cache_control: try it and compare cache reads in /stats
+    # Automatic caching (top-level cache_control), 5-minute TTL: cache reads cost 0.05x input on
+    # Sonnet 5.5, and the first write of a prefix costs 1.25x. Compare cache rd / wr in /stats.
+    prompt-caching: true
     # timeout: 300s                 # default: the SDK's, which scales with max-tokens
     max-retries: 2
 

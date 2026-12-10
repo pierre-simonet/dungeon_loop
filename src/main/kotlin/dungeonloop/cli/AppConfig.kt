@@ -66,6 +66,15 @@ class AppConfig {
     fun llmClient(anthropic: AnthropicLlmClient, tracer: Tracer, props: DungeonProperties) = TracingLlmClient(
         anthropic,
         tracer,
-        PriceTable(props.pricing.mapValues { (_, p) -> ModelPrice(p.input, p.output) }),
+        PriceTable(
+            props.pricing.mapValues { (_, p) ->
+                ModelPrice(
+                    inputPerMTok = p.input,
+                    outputPerMTok = p.output,
+                    cacheReadPerMTok = p.cacheRead,
+                    cacheWritePerMTok = p.cacheWrite,
+                )
+            },
+        ),
     )
 }

@@ -85,7 +85,7 @@ class Commands(
 
     private fun stats() {
         fun Totals.row(name: String) = listOf(
-            name, llmCalls.toString(), fmt(usage.inputTokens), fmt(usage.cacheReadInputTokens), fmt(usage.cacheCreationInputTokens),
+            name, llmCalls.toString(), fmt(usage.totalInputTokens), fmt(usage.cacheReadInputTokens), fmt(usage.cacheCreationInputTokens),
             fmt(usage.outputTokens), money(costUsd) + if (unpricedCalls > 0) " (+$unpricedCalls unpriced)" else "",
             "$toolCalls ($toolErrors)", aborts.toString(),
         )

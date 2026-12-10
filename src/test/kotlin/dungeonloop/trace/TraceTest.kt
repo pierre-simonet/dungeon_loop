@@ -41,10 +41,28 @@ class TraceTest {
         }
 
         @Test
-        fun `cache writes cost 1_25x and cache reads 0_1x the input price`() {
+        fun `by default cache writes cost 1_25x and cache reads 0_1x the input price`() {
             val usage = Usage(inputTokens = 0, outputTokens = 0, cacheCreationInputTokens = 1_000_000, cacheReadInputTokens = 1_000_000)
 
             assertThat(table.cost("sonnet", usage)).isCloseTo(2.5 + 0.2, within(1e-9))
+        }
+
+        @Test
+        fun `an explicit cache read price wins over the default multiplier`() {
+            // Sonnet 5.5: cache reads are $0.10/MTok, i.e. 0.05x the $2 input price, not 0.1x.
+            val sonnet = PriceTable(mapOf("sonnet" to ModelPrice(inputPerMTok = 2.0, outputPerMTok = 10.0, cacheReadPerMTok = 0.10)))
+
+            assertThat(sonnet.cost("sonnet", Usage(0, 0, cacheReadInputTokens = 1_000_000))).isCloseTo(0.10, within(1e-9))
+        }
+
+        @Test
+        fun `each cache price falls back on its own default`() {
+            val readOnly = PriceTable(mapOf("m" to ModelPrice(inputPerMTok = 2.0, outputPerMTok = 10.0, cacheReadPerMTok = 0.10)))
+            val writeOnly = PriceTable(mapOf("m" to ModelPrice(inputPerMTok = 2.0, outputPerMTok = 10.0, cacheWritePerMTok = 4.0)))
+            val usage = Usage(inputTokens = 0, outputTokens = 0, cacheCreationInputTokens = 1_000_000, cacheReadInputTokens = 1_000_000)
+
+            assertThat(readOnly.cost("m", usage)).isCloseTo(2.5 + 0.10, within(1e-9)) // write: 1.25 x $2
+            assertThat(writeOnly.cost("m", usage)).isCloseTo(4.0 + 0.2, within(1e-9)) // read: 0.1 x $2
         }
 
         @Test
@@ -118,11 +136,19 @@ class TraceTest {
         private val tracer = TerminalTracer(Terminal(terminalInterface = recorder), meter)
         private val toolUse = ContentBlock.ToolUse("t1", "take_item", buildJsonObject { put("item_id", "key") })
 
-        private fun call() = TraceEvent.LlmCallCompleted(
+        private fun call(usage: Usage = Usage(100, 20)) = TraceEvent.LlmCallCompleted(
             gm, request,
-            Scripted.response(StopReason.ToolUse, ContentBlock.Thinking("Hmm \u001B[31mred", "sig"), toolUse),
+            Scripted.response(StopReason.ToolUse, ContentBlock.Thinking("Hmm \u001B[31mred", "sig"), toolUse, usage = usage),
             1200, 0.01,
         )
+
+        @Test
+        fun `shows the total input with the cache breakdown, not just the uncached remainder`() {
+            tracer.record(call(Usage(inputTokens = 10, outputTokens = 5, cacheCreationInputTokens = 200, cacheReadInputTokens = 3_000)))
+
+            val callLine = recorder.output().lines().single { "[gm#1]" in it }
+            assertThat(callLine).contains("| in 3,210 (cache read 3,000, write 200) out 5 |")
+        }
 
         @Test
         fun `summary shows caller, stop reason, tool calls, errors and totals`() {

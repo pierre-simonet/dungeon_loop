@@ -73,7 +73,7 @@ class TerminalTracer(
         line(
             cyan("[${event.caller.label()}] ") + "${response.model.clean()} -> " + stop +
                 gray(
-                    " | in ${fmt(usage.inputTokens)} (cache read ${fmt(usage.cacheReadInputTokens)}, write ${fmt(usage.cacheCreationInputTokens)})" +
+                    " | in ${fmt(usage.totalInputTokens)} (cache read ${fmt(usage.cacheReadInputTokens)}, write ${fmt(usage.cacheCreationInputTokens)})" +
                         " out ${fmt(usage.outputTokens)} | ${seconds(event.latencyMs)} | ${money(event.costUsd)}",
                 ),
         )
