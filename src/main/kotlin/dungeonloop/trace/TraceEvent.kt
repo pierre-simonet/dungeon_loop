@@ -54,4 +54,33 @@ sealed interface TraceEvent {
     @Serializable
     @SerialName("turn_ended")
     data class TurnEnded(val turn: Int, val outcome: String) : TraceEvent
+
+    /** A code-driven workflow (e.g. the adventure forge) begins; the meter's `turn` totals restart here. */
+    @Serializable
+    @SerialName("workflow_started")
+    data class WorkflowStarted(val workflow: String, val input: String) : TraceEvent
+
+    /** A deterministic check of an LLM answer. `errors` is empty when it passed. */
+    @Serializable
+    @SerialName("gate_checked")
+    data class GateChecked(val caller: CallSite, val errors: List<String>) : TraceEvent
+
+    /** An LLM critic's verdict: per-criterion scores, their overall, and the score needed to pass. */
+    @Serializable
+    @SerialName("critic_scored")
+    data class CriticScored(
+        val caller: CallSite,
+        val scores: Map<String, Int>,
+        val overall: Double,
+        val passScore: Double,
+    ) : TraceEvent
+
+    /** `outcome` is free-form text from the workflow (e.g. "ok after 2 attempt(s)"). */
+    @Serializable
+    @SerialName("step_finished")
+    data class StepFinished(val workflow: String, val step: String, val outcome: String, val wallMs: Long) : TraceEvent
+
+    @Serializable
+    @SerialName("workflow_ended")
+    data class WorkflowEnded(val workflow: String, val outcome: String, val wallMs: Long) : TraceEvent
 }

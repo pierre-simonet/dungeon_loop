@@ -2,6 +2,7 @@ package dungeonloop.llm
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Test fake: replays canned responses in order and records every request it receives,
@@ -20,15 +21,18 @@ class ScriptedLlmClient(vararg responses: LlmResponse) : LlmClient {
     val remaining: Int get() = script.size
 }
 
-/** Builders for canned responses. */
+/** Builders for canned responses. Safe to call from several threads (see [RoutingLlmClient]). */
 object Scripted {
-    private var counter = 0
+    private val counter = AtomicInteger()
 
     fun response(stopReason: StopReason, vararg blocks: ContentBlock, usage: Usage = Usage(100, 20)) =
-        LlmResponse(id = "msg_${++counter}", model = "scripted-model", content = blocks.toList(), stopReason = stopReason, usage = usage)
+        LlmResponse(id = "msg_${counter.incrementAndGet()}", model = "scripted-model", content = blocks.toList(), stopReason = stopReason, usage = usage)
 
     fun endTurn(text: String, usage: Usage = Usage(100, 20)) =
         response(StopReason.EndTurn, ContentBlock.Text(text), usage = usage)
+
+    /** A structured-output answer: end_turn with the JSON as its only text block. */
+    fun json(text: String, usage: Usage = Usage(100, 20)) = endTurn(text, usage)
 
     fun toolCalls(vararg uses: ContentBlock.ToolUse, usage: Usage = Usage(100, 20)) =
         response(StopReason.ToolUse, *uses, usage = usage)

@@ -11,6 +11,7 @@ import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.UnauthorizedException
 import com.anthropic.models.messages.CacheControlEphemeral
 import com.anthropic.models.messages.ContentBlockParam
+import com.anthropic.models.messages.JsonOutputFormat
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
@@ -85,9 +86,25 @@ internal object AnthropicMapping {
             }
             builder.thinking(ThinkingConfigAdaptive.builder().display(sdkDisplay).build())
         }
-        request.effort?.let { builder.outputConfig(OutputConfig.builder().effort(toEffort(it)).build()) }
+        toOutputConfig(request)?.let { builder.outputConfig(it) }
         if (promptCaching) builder.cacheControl(CacheControlEphemeral.builder().build())
         return builder.build()
+    }
+
+    /** One output_config for both settings; null (nothing sent) when neither is set. */
+    private fun toOutputConfig(request: LlmRequest): OutputConfig? {
+        if (request.effort == null && request.outputSchema == null) return null
+        val config = OutputConfig.builder()
+        // Only set what we have: the builder would send an explicit `null` for a null argument.
+        request.effort?.let { config.effort(toEffort(it)) }
+        request.outputSchema?.let { schema ->
+            config.format(
+                JsonOutputFormat.builder() // type defaults to "json_schema"
+                    .schema(JsonOutputFormat.Schema.builder().additionalProperties(schema.mapValues { toJsonValue(it.value) }).build())
+                    .build(),
+            )
+        }
+        return config.build()
     }
 
     /** @throws AnthropicException (e.g. AnthropicInvalidDataException) when a required field is missing. */

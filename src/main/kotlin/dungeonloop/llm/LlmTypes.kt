@@ -65,9 +65,12 @@ data class ToolSpec(
     @SerialName("input_schema") val inputSchema: JsonObject,
 )
 
-/** Who is making a call (for the trace). Never sent to the API. */
+/**
+ * Who is making a call (for the trace). Never sent to the API.
+ * @param detail what this call is about when a component makes several at once (e.g. which NPC).
+ */
 @Serializable
-data class CallSite(val component: String, val iteration: Int? = null)
+data class CallSite(val component: String, val iteration: Int? = null, val detail: String? = null)
 
 @Serializable
 enum class Effort { LOW, MEDIUM, HIGH, XHIGH, MAX }
@@ -87,6 +90,8 @@ data class LlmRequest(
     val effort: Effort? = null,
     /** null = don't send a thinking config (the model's default applies). */
     val thinkingDisplay: ThinkingDisplay? = null,
+    /** A JSON Schema the answer must follow (structured outputs); null = free text. */
+    val outputSchema: JsonObject? = null,
 )
 
 @Serializable

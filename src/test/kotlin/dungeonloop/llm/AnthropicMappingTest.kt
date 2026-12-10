@@ -4,6 +4,7 @@ import com.anthropic.core.jsonMapper
 import com.anthropic.errors.AnthropicException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import com.anthropic.models.messages.Message as SdkMessage
 
@@ -93,6 +95,46 @@ class AnthropicMappingTest {
         val ours = Json.encodeToJsonElement(Message.serializer(), request.messages[1])
 
         assertThat(ours).isEqualTo(sentJson(request)["messages"]!!.jsonArray[1])
+    }
+
+    @Nested
+    inner class StructuredOutputs {
+        private val adventure = buildJsonObject {
+            put("type", "object")
+            putJsonObject("properties") {
+                putJsonObject("title") { put("type", "string") }
+                putJsonObject("rooms") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
+            }
+            putJsonArray("required") { add(JsonPrimitive("title")); add(JsonPrimitive("rooms")) }
+            put("additionalProperties", false)
+        }
+        private val adventureJson = """{"type":"object",
+            "properties":{"title":{"type":"string"},"rooms":{"type":"array","items":{"type":"string"}}},
+            "required":["title","rooms"],"additionalProperties":false}"""
+        private val forge = LlmRequest(CallSite("forge.map", 1), "claude-sonnet-5-5", "Design a map.", listOf(Message.user("lighthouse")), maxTokens = 2048)
+
+        @Test
+        fun `effort and schema share one output_config`() {
+            val body = sentJson(forge.copy(effort = Effort.LOW, outputSchema = adventure))
+
+            assertThat(body["output_config"]).isEqualTo(
+                Json.parseToJsonElement("""{"effort":"low","format":{"type":"json_schema","schema":$adventureJson}}"""),
+            )
+        }
+
+        @Test
+        fun `a schema alone sends only the format`() {
+            val body = sentJson(forge.copy(outputSchema = adventure))
+
+            assertThat(body["output_config"]).isEqualTo(
+                Json.parseToJsonElement("""{"format":{"type":"json_schema","schema":$adventureJson}}"""),
+            )
+        }
+
+        @Test
+        fun `neither effort nor schema sends no output_config at all`() {
+            assertThat(sentJson(forge)).doesNotContainKey("output_config")
+        }
     }
 
     @Test

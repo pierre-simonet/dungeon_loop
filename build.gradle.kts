@@ -22,12 +22,14 @@ repositories {
 dependencies {
     // Spring Boot's BOM as a plain Gradle platform: versions are aligned, but our explicit
     // (newer) Kotlin / kotlinx-serialization versions still win conflict resolution.
+    // kotlinx-coroutines: the BOM (4.2.0) manages 1.11.0, the same as our explicit version.
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     implementation("com.anthropic:anthropic-java:3.17.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("com.github.ajalt.mordant:mordant:3.1.1")
 
     testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))

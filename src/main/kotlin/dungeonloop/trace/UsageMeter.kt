@@ -26,11 +26,16 @@ data class Totals(
 /**
  * Aggregates the trace into running totals: per session, per player turn and per component.
  * It is just another subscriber of the trace, so whatever is in the trace is what gets counted.
+ * `turn` restarts on each player turn and on each workflow (so a workflow's totals can be shown
+ * when it ends); components are keyed by [dungeonloop.llm.CallSite.component] only.
+ *
+ * Thread-safe: writes are synchronized and the immutable totals are published through volatile
+ * fields, so other threads (e.g. parallel workflow steps) can read them without locking.
  */
 class UsageMeter : Tracer {
-    var session = Totals(); private set
-    var turn = Totals(); private set
-    var turnNumber = 0; private set
+    @Volatile var session = Totals(); private set
+    @Volatile var turn = Totals(); private set
+    @Volatile var turnNumber = 0; private set
     private val components = linkedMapOf<String, Totals>()
 
     val byComponent: Map<String, Totals> @Synchronized get() = components.toMap()
@@ -42,6 +47,7 @@ class UsageMeter : Tracer {
                 turnNumber = event.turn
                 turn = Totals()
             }
+            is TraceEvent.WorkflowStarted -> turn = Totals()
             is TraceEvent.LlmCallCompleted -> update(event.caller.component) { it.plusCall(event.response.usage, event.costUsd) }
             is TraceEvent.ToolExecuted -> update(event.caller.component) { it.plusTool(event.result.isError) }
             is TraceEvent.LoopAborted -> update(event.caller.component) { it.plusAbort() }

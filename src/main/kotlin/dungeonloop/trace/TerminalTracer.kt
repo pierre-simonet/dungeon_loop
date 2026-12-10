@@ -24,6 +24,8 @@ enum class TraceLevel { OFF, SUMMARY, FULL }
  * Renders the trace in the terminal. The level can be changed at runtime with /trace.
  * Text that comes from the model or the user goes through [clean] BEFORE being styled
  * (cleaning after styling would also strip our own colour codes).
+ * [record] is synchronized, so events from parallel workflow steps never interleave mid-event.
+ * Put the [UsageMeter] before this tracer in a [FanOutTracer]: the totals it prints are read from it.
  */
 class TerminalTracer(
     private val terminal: Terminal,
@@ -41,13 +43,42 @@ class TerminalTracer(
             is TraceEvent.TurnStarted -> line(gray("---------------- turn ${event.turn} ----------------"))
             is TraceEvent.LlmCallCompleted -> llmCall(event)
             is TraceEvent.LlmCallFailed ->
-                line(red("[${event.caller.label()}] ${event.model} call FAILED after ${seconds(event.latencyMs)}: ${event.error.clean()}"))
+                line(red("[${event.caller.tag()}] ${event.model} call FAILED after ${seconds(event.latencyMs)}: ${event.error.clean()}"))
             is TraceEvent.ToolExecuted -> toolResult(event)
             is TraceEvent.StateChanged -> line(blue("   * state: ${event.kind} ${event.detail.clean()}"))
-            is TraceEvent.LoopAborted -> line((red + bold)("   !! [${event.caller.label()}] loop aborted: ${event.reason.clean()}"))
+            is TraceEvent.LoopAborted -> line((red + bold)("   !! [${event.caller.tag()}] loop aborted: ${event.reason.clean()}"))
             is TraceEvent.TurnEnded ->
                 line(gray("---------------- turn ${event.turn} ${event.outcome.clean()} | ${meter.turn.short()} ----------------"))
+            is TraceEvent.WorkflowStarted ->
+                line(gray("================ ${event.workflow.clean()}: ${event.input.oneLine()} ================"))
+            is TraceEvent.GateChecked -> gate(event)
+            is TraceEvent.CriticScored -> critic(event)
+            is TraceEvent.StepFinished ->
+                line(gray("   = step ${event.step.clean()}: ${event.outcome.oneLine()} (${seconds(event.wallMs)})"))
+            // The meter restarted its `turn` totals on WorkflowStarted: these are the workflow's.
+            is TraceEvent.WorkflowEnded -> line(
+                gray("================ ${event.workflow.clean()} ${event.outcome.oneLine()} | ${seconds(event.wallMs)} | ${meter.turn.short()} ================"),
+            )
         }
+    }
+
+    private fun gate(event: TraceEvent.GateChecked) {
+        val errors = event.errors
+        if (errors.isEmpty()) {
+            line(green("   + gate [${event.caller.tag()}] passed"))
+            return
+        }
+        line(red("   x gate [${event.caller.tag()}] failed (${errors.size} ${if (errors.size == 1) "error" else "errors"})"))
+        val max = if (level == TraceLevel.FULL) Int.MAX_VALUE else 240
+        errors.forEach { line(red("     - ${it.oneLine().truncate(max)}")) }
+    }
+
+    private fun critic(event: TraceEvent.CriticScored) {
+        val scores = event.scores.entries.joinToString { (criterion, score) -> "${criterion.clean()} $score" }
+        val passed = event.overall >= event.passScore
+        val text = "   ~ critic [${event.caller.tag()}] $scores -> ${oneDecimal(event.overall)}" +
+            " (pass >= ${oneDecimal(event.passScore)}): ${if (passed) "PASS" else "FAIL"}"
+        line(if (passed) green(text) else yellow(text))
     }
 
     private fun llmCall(event: TraceEvent.LlmCallCompleted) {
@@ -71,7 +102,7 @@ class TerminalTracer(
             is StopReason.Other -> red(reason.raw.clean())
         }
         line(
-            cyan("[${event.caller.label()}] ") + "${response.model.clean()} -> " + stop +
+            cyan("[${event.caller.tag()}] ") + "${response.model.clean()} -> " + stop +
                 gray(
                     " | in ${fmt(usage.totalInputTokens)} (cache read ${fmt(usage.cacheReadInputTokens)}, write ${fmt(usage.cacheCreationInputTokens)})" +
                         " out ${fmt(usage.outputTokens)} | ${seconds(event.latencyMs)} | ${money(event.costUsd)}",
@@ -108,9 +139,16 @@ class TerminalTracer(
     private fun String.clean() = safeForTerminal()
     private fun String.oneLine() = clean().replace(Regex("\\s*\\n\\s*"), " / ")
     private fun String.indent() = lines().joinToString("\n") { "     $it" }
+
+    /** The label, cleaned: a detail can come from the model (e.g. an NPC's name). */
+    private fun CallSite.tag() = label().clean()
+
+    private fun oneDecimal(value: Double) = String.format(Locale.ROOT, "%.1f", value)
 }
 
-fun CallSite.label(): String = if (iteration == null) component else "$component#$iteration"
+/** component, then #iteration and [detail] when set: `gm`, `forge.map#2`, `forge.persona#2[snikt]`. */
+fun CallSite.label(): String =
+    component + iteration?.let { "#$it" }.orEmpty() + detail?.let { "[$it]" }.orEmpty()
 
 fun fmt(tokens: Long): String = String.format(Locale.ROOT, "%,d", tokens)
 
