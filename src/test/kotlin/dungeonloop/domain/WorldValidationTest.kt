@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 class WorldValidationTest {
 
-    private val sample = SampleWorld.world
+    private val sample = SampleWorld.english
 
     @Test
     fun `the sample world is playable`() {

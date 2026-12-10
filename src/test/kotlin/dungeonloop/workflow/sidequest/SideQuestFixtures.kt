@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 object SideQuestFixtures {
     private val json = Json { encodeDefaults = true }
 
-    val state: GameState = GameState.start(SampleWorld.world)
+    val state: GameState = GameState.start(SampleWorld.english)
 
     val idea = IdeaDoc(
         title = "The Widow's Ring",

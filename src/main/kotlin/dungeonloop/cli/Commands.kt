@@ -113,7 +113,7 @@ class Commands(
             terminal.println(gray("Built in: $SAMPLE (The Moonstone of Brackenford). Usage: /load <name>"))
             return CommandResult.Continue
         }
-        if (name == SAMPLE) return CommandResult.StartGame(SampleWorld.world, SAMPLE)
+        if (name == SAMPLE) return CommandResult.StartGame(SampleWorld.english, SAMPLE)
         val doc = when (val loaded = adventures.load(name)) {
             is LoadResult.Loaded -> loaded.doc
             is LoadResult.NotFound -> return refuse("No adventure named '$name'. /load lists them.")

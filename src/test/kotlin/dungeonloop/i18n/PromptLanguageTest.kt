@@ -48,7 +48,7 @@ class PromptLanguageTest {
 
     private val tracer = Tracer { }
     private val rule = Language.FR.promptRule
-    private val world = SampleWorld.world
+    private val world = SampleWorld.english
 
     private fun session(language: Language, state: GameState = GameState.start(world)) =
         GameSession(state, Dice.seeded(1), language, tracer)

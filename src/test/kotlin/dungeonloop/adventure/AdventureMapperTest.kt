@@ -21,7 +21,7 @@ class AdventureMapperTest {
     inner class RoundTrip {
         @Test
         fun `the sample world survives toDoc then toWorld unchanged`() {
-            assertThat(SampleWorld.world.toDoc().toWorld()).isEqualTo(DocMapping.Mapped(SampleWorld.world))
+            assertThat(SampleWorld.english.toDoc().toWorld()).isEqualTo(DocMapping.Mapped(SampleWorld.english))
         }
 
         @Test
@@ -42,14 +42,14 @@ class AdventureMapperTest {
 
         @Test
         fun `a doc survives toWorld then toDoc unchanged, order included`() {
-            val doc = SampleWorld.world.toDoc()
+            val doc = SampleWorld.english.toDoc()
 
             assertThat((doc.toWorld() as DocMapping.Mapped).world.toDoc()).isEqualTo(doc)
         }
 
         @Test
         fun `toDoc places each item and NPC where the world holds it`() {
-            val doc = SampleWorld.world.toDoc()
+            val doc = SampleWorld.english.toDoc()
 
             assertThat(doc.items.single { it.id == "iron_key" }.location).isEqualTo("crypt")
             assertThat(doc.items.single { it.id == "iron_key" }.use)
@@ -231,14 +231,14 @@ class AdventureMapperTest {
     inner class JsonCodec {
         @Test
         fun `a doc survives encode then decode`() {
-            val doc = SampleWorld.world.toDoc()
+            val doc = SampleWorld.english.toDoc()
 
             assertThat(AdventureJson.decode(AdventureJson.encode(doc))).isEqualTo(doc)
         }
 
         @Test
         fun `use kinds are written in snake_case and defaults are left out`() {
-            val text = AdventureJson.encode(SampleWorld.world.toDoc())
+            val text = AdventureJson.encode(SampleWorld.english.toDoc())
 
             assertThat(text).contains("\"kind\": \"unlock_exit\"", "\"kind\": \"heal\"", "\"locked\": true")
             assertThat(text).doesNotContain("\"locked\": false", "UNLOCK_EXIT", "null")

@@ -24,7 +24,7 @@ class AdventureRepositoryTest {
     @TempDir
     lateinit var tmp: Path
 
-    private val doc = SampleWorld.world.toDoc()
+    private val doc = SampleWorld.english.toDoc()
     private val dir: Path get() = tmp.resolve("adventures")
     private val repository: AdventureRepository get() = AdventureRepository(dir)
 

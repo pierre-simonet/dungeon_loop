@@ -67,7 +67,7 @@ class Repl(
     private lateinit var game: Game
 
     override fun run(args: ApplicationArguments) {
-        game = newGame(SampleWorld.world)
+        game = newGame(SampleWorld.world(props.language))
         intro()
         while (true) {
             terminal.print(bold("\n> "))

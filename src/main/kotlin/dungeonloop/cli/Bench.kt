@@ -182,7 +182,7 @@ class BenchRunner(
     }
 
     private fun world(name: String): World? {
-        if (name == "sample") return SampleWorld.world
+        if (name == "sample") return SampleWorld.english
         val doc = when (val loaded = AdventureRepository(Path.of(props.forge.dir)).load(name)) {
             is LoadResult.Loaded -> loaded.doc
             else -> {

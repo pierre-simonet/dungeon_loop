@@ -45,7 +45,7 @@ class WorkflowGameMasterTest {
     private val tracer = Tracer { events += it }
     private val settings = WorkflowEngineSettings(classifierModel = "haiku", writerModel = "sonnet")
 
-    private val world = SampleWorld.world
+    private val world = SampleWorld.english
     private val green: GameState = GameState.start(world, maxHp = 20)
 
     private fun at(location: String, inventory: Set<String> = emptySet(), hp: Int = 20) = green.copy(

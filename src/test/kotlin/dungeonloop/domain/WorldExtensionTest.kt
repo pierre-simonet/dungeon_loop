@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 
 class WorldExtensionTest {
 
-    private val start = GameState.start(SampleWorld.world)
+    private val start = GameState.start(SampleWorld.english)
 
     private val green = LocationId("village_green")
     private val path = LocationId("forest_path")
@@ -52,7 +52,7 @@ class WorldExtensionTest {
         assertThat(change.state.player).isEqualTo(start.player)
         assertThat(validatePlayable(world)).isEmpty()
         // Immutable: the original state still holds the original world.
-        assertThat(start.world).isEqualTo(SampleWorld.world)
+        assertThat(start.world).isEqualTo(SampleWorld.english)
     }
 
     @Test
