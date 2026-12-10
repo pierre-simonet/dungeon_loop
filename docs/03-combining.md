@@ -224,7 +224,7 @@ java -jar build/libs/dungeon-loop.jar
 > What am I carrying?                         # routed META: answered from the state, no GM turn
 > I pick up the lantern and the coin           # agent turn, then "+ lawyer ... matches"
 > /engine workflow                             # same game, now the code drives
-> I go east into the forest, then to the chapel   # classify, resolve (two moves), apply, narrate
+> I go east into the forest, then to the chapel   # classify, resolve, apply, narrate (chained moves: since 797d7a1, not re-benched yet)
 > /stats                                       # router savings, lawyer checks, cost per component
 java -jar build/libs/dungeon-loop.jar --bench scenarios/moonstone.txt   # both engines, side by side (costs ~$0.15)
 ```
