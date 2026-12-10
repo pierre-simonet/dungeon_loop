@@ -52,8 +52,10 @@ internal object EnginePrompts {
         |exit, an item that is not here...) is dropped and reported as a failure; it is not retried.
         |
         |Action types (leave out, or leave empty, the fields a type does not use):
-        |- move: location_id = an exit of the current location. A locked exit refuses the move.
-        |- take: item_id = an item in the current location.
+        |- move: location_id = an exit of the player's location at that point. Moves chain: for "I go to the
+        |  chapel" two locations away, emit one move per step along the map, each from where the previous one led.
+        |  A locked exit refuses the move.
+        |- take: item_id = an item in the player's location at that point (after the moves before it).
         |- use: item_id = an item in the inventory; target = optional free text, e.g. "iron door". Using a key at its
         |  locked exit unlocks it.
         |- give: item_id = an item in the inventory, npc_id = an NPC in the current location.
@@ -158,7 +160,19 @@ internal object EnginePrompts {
             compactSnapshot(state),
             "HP: ${player.hp}/${player.maxHp}",
             "Flags: ${state.flags.entries.joinToString { (key, value) -> "$key=$value" }.ifEmpty { "none" }}",
+            "Map (every location, its exits, items and NPCs; for planning moves, not for narration):\n${map(state)}",
         ).joinToString("\n")
+    }
+
+    /**
+     * The whole map. A single resolve call cannot observe the result of a move (the agent can: it moves, looks,
+     * moves again), so it needs the map to chain moves. Bench finding, see docs/03-combining.md.
+     */
+    private fun map(state: GameState): String = state.world.locations.values.joinToString("\n") { location ->
+        val exits = location.exits.joinToString { "${it.to}${if (it.locked) " (locked)" else ""}" }.ifEmpty { "none" }
+        val items = items(state, location.items).ifEmpty { "none" }
+        val npcs = npcs(state, location.npcs).ifEmpty { "none" }
+        "- ${location.id}: exits $exits; items $items; NPCs $npcs"
     }
 
     /** What the narrator describes, by name: the location after the turn's changes, its NPCs, the player, the quest. */

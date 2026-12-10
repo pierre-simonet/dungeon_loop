@@ -98,6 +98,23 @@ class WorkflowGameMasterTest {
     // ---- the turn --------------------------------------------------------------------------------
 
     @Test
+    fun `the resolver sees the whole map, so it can chain moves through a place the player has not reached yet`() {
+        val script = object : Script() {
+            override fun classify(attempt: Int) = classification("move", "chapel_ruins")
+            override fun resolve(attempt: Int) = resolution(
+                """{"type":"move","location_id":"forest_path"}""",
+                """{"type":"move","location_id":"chapel_ruins"}""",
+            )
+        }
+        val game = Game(script = script)
+
+        game.engine.play("I follow the path east to the chapel")
+
+        assertThat(game.prompt("resolve")).contains("Map (", "- forest_path: exits", "- crypt: exits chapel_ruins, vault (locked)")
+        assertThat(game.session.state.player.location.value).isEqualTo("chapel_ruins")
+    }
+
+    @Test
     fun `happy path - classify, resolve a take, apply it, narrate`() {
         val game = Game()
 
