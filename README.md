@@ -48,24 +48,24 @@ Type what your character does, in free form. Each line is **one turn of the Game
 |---|---|
 | `/help` | Help |
 | `/state` | Game state, straight from the domain: location, exits, items, HP, inventory, flags |
-| `/stats` | LLM calls, tokens (input / cache read / cache write / output), cost, tool calls and errors, aborts, per component and for the session. Also shows the token budget |
+| `/stats` | LLM calls, tokens (total input, of which cache read / cache write; output), cost, tool calls and errors, aborts, per component and for the session. Also shows the token budget |
 | `/trace off\|summary\|full` | Trace verbosity. `full` also prints the system prompt (once) and the exact messages sent with every call |
-| `/quit` | Leave (also `/exit`) |
+| `/quit` | Leave. Also `/exit`, or a bare `quit` / `exit` alone on the line (any case). `exit the chapel` still goes to the Game Master |
 
 ## Configuration (`src/main/resources/application.yml`, prefix `dungeon`)
 | Key | Default | Meaning |
 |---|---|---|
 | `models.game-master` | `claude-sonnet-5-5` | Model of the agent loop |
 | `models.cheap` | `claude-haiku-5-5` | Model for routing, critics and NPC personas (later phases) |
-| `pricing."[model-id]".input` / `.output` | `0.0` | USD per million tokens. **Placeholders: fill them in.** Cache writes are priced at 1.25x input, cache reads at 0.1x input |
+| `pricing."[model-id]".input` / `.output` / `.cache-read` / `.cache-write` | Sonnet 5.5: `2.0` / `10.0` / `0.10` / -. Haiku 5.5: `0.10` / `0.50` / - / - | USD per million tokens, list prices as of 2026-12 (check Anthropic's pricing page). When unset, `cache-write` is 1.25x input (5-minute TTL) and `cache-read` 0.1x input. Sonnet 5.5 reads cache at 0.05x input, hence its explicit `cache-read`. Haiku 5.5 costs $0.50 / $2.50 above 100K prompt tokens, which is not modeled. A model with no price shows `$?` |
 | `agent.max-iterations` | `8` | Max LLM calls per player turn (guardrail) |
 | `agent.max-tokens` | `16000` | Max output tokens per call. Thinking tokens count against it; hitting it aborts the turn |
-| `agent.session-token-budget` | `500000` | Input + output tokens for the whole session (guardrail) |
+| `agent.session-token-budget` | `500000` | Total input (cache reads and writes included) + output tokens for the whole session (guardrail) |
 | `agent.effort` | `medium` | `low` \| `medium` \| `high` \| `xhigh` \| `max` |
 | `agent.thinking-display` | `summarized` | `summarized` shows a summary of the model's reasoning in the trace. `omitted` returns empty thinking blocks |
 | `trace.level` | `summary` | `off` \| `summary` \| `full` |
 | `trace.dir` | `traces` | One `<timestamp>.jsonl` per session |
-| `llm.prompt-caching` | `false` | Adds top-level `cache_control`. Compare cache reads in `/stats` |
+| `llm.prompt-caching` | `true` | Automatic prompt caching (top-level `cache_control`): each call caches the prompt it sends and the next call reads it back, for 5 minutes. See [prompt caching](docs/01-agent-loop.md#prompt-caching-on-by-default) |
 | `llm.timeout` / `llm.max-retries` | SDK default / `2` | SDK client settings. The default timeout scales with `max-tokens`; timeouts are retried |
 | `ui.ansi` | `auto` | `force` gives colours when stdout is not a TTY (e.g. under Gradle). `none` disables them |
 | `player.max-hp` | `20` | |
@@ -75,15 +75,18 @@ Type what your character does, in free form. Each line is **one turn of the Game
 Terminal (`summary`): one line per LLM call (`[gm#2]` = the GM agent, 2nd call of the turn), with the
 model, stop reason, tokens, latency, cost, the thinking summary, each `>> tool_use` with its JSON
 arguments, each `<< tool_result` (errors in red), each `* state` change, aborts (`!!`) and running
-totals per turn and per session.
+totals per turn and per session. The tokens read `in 2,587 (cache read 2,356, write 229) out 140`:
+`in` is the **total** input (uncached + cache read + cache write), followed by its cache breakdown.
 
 JSONL (`traces/<timestamp>.jsonl`): one object per event, with `ts` and `type`:
 `session_started`, `turn_started`, `llm_call` (full request and response, so you can measure how the
 context grows), `llm_call_failed`, `tool_executed`, `state_changed`, `loop_aborted`, `turn_ended`.
-For example, with `jq`:
+In `response.usage`, `inputTokens` is only the **uncached** part: add `cacheReadInputTokens` and
+`cacheCreationInputTokens` to get the total. For example, with `jq`:
 ```bash
-jq -c 'select(.type=="llm_call") | {turn: .caller, stop: .response.stopReason.type,
-       in: .response.usage.inputTokens, out: .response.usage.outputTokens,
+jq -c 'select(.type=="llm_call") | .response.usage as $u | {call: .caller, stop: .response.stopReason.type,
+       in: ($u.inputTokens + $u.cacheReadInputTokens + $u.cacheCreationInputTokens),
+       read: $u.cacheReadInputTokens, write: $u.cacheCreationInputTokens, out: $u.outputTokens,
        messages: (.request.messages | length)}' traces/<file>.jsonl
 ```
 
