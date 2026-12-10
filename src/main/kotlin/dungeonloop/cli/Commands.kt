@@ -130,6 +130,8 @@ class Commands(
         }
         val defects = validatePlayable(world)
         if (defects.isNotEmpty()) return refuse(text.notPlayable(name), defects.map { it.message })
+        val written = doc.language?.let(Language::fromCode) ?: Language.EN
+        if (written != ui.current) terminal.println(yellow(text.writtenIn(text.languageName(written), text.languageName(ui.current))))
         return CommandResult.StartGame(world, name)
     }
 

@@ -2,6 +2,7 @@ package dungeonloop.cli
 
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.mordant.terminal.TerminalRecorder
+import dungeonloop.adventure.AdventureRepository
 import dungeonloop.i18n.Language
 import dungeonloop.llm.AnthropicLlmClient
 import dungeonloop.llm.RoutingLlmClient
@@ -11,6 +12,7 @@ import dungeonloop.trace.PriceTable
 import dungeonloop.trace.TerminalTracer
 import dungeonloop.trace.TracingLlmClient
 import dungeonloop.trace.UsageMeter
+import dungeonloop.workflow.forge.ForgeFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -87,6 +89,18 @@ class LanguageCommandsTest {
     @Test
     fun `an unknown language gives the usage line`() {
         assertThat(run("/language de", "/quit")).contains("Usage: /language en|fr")
+    }
+
+    @Test
+    fun `loading an adventure written in another language says the names stay as written`() {
+        val repository = AdventureRepository(dir.resolve("adventures"))
+        repository.save("drowned lamp", ForgeFixtures.adventure) // written before languages existed: English
+        repository.save("phare", ForgeFixtures.adventure.copy(language = "fr"))
+
+        assertThat(run("/language fr", "/load drowned-lamp", "/quit"))
+            .contains("Cette aventure a été écrite en anglais : la narration sera en français")
+        assertThat(run("/load phare", "/quit")).contains("This adventure was written in French: the narration will be in English")
+        assertThat(run("/load drowned-lamp", "/quit")).doesNotContain("was written in")
     }
 
     @Test

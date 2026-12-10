@@ -46,6 +46,7 @@ interface Messages {
     fun cannotRead(name: String, reason: String): String
     fun notValidAdventure(name: String): String
     fun notPlayable(name: String): String
+    fun writtenIn(written: String, menus: String): String
 
     /** /state: the labels are padded to the longest one at the call site. */
     val stateLabels: StateLabels

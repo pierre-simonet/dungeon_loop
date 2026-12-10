@@ -59,7 +59,7 @@ class AdventureForgeTest {
         outcome as ForgeOutcome.Forged
         assertThat(outcome.passed).isTrue()
         assertThat(outcome.rounds.map { it.round }).containsExactly(1)
-        assertThat(outcome.doc).isEqualTo(ForgeFixtures.adventure)
+        assertThat(outcome.doc).isEqualTo(ForgeFixtures.adventure.copy(language = "en")) // stamped with the language it was written in
         assertThat(outcome.world.title).isEqualTo("The Drowned Lamp")
         assertThat(llm.requests.map { it.caller.component }.distinct())
             .containsExactlyInAnyOrder("forge.premise", "forge.map", "forge.placement", "forge.persona", "forge.critic")

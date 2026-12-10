@@ -74,7 +74,10 @@ class AdventureForge(
     fun forge(theme: String, language: Language = Language.EN): ForgeOutcome {
         val start = nanoTime()
         tracer.record(TraceEvent.WorkflowStarted(WORKFLOW, theme))
-        val outcome = pipeline(theme.trim(), language)
+        val outcome = when (val result = pipeline(theme.trim(), language)) {
+            is ForgeOutcome.Forged -> result.copy(doc = result.doc.copy(language = language.code))
+            is ForgeOutcome.Failed -> result
+        }
         tracer.record(TraceEvent.WorkflowEnded(WORKFLOW, outcome.describe(), elapsedMs(start)))
         return outcome
     }

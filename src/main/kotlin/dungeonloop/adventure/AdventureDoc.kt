@@ -23,6 +23,11 @@ data class AdventureDoc(
     val locations: List<LocationDoc>,
     val items: List<ItemDoc>,
     val npcs: List<NpcDoc>,
+    /**
+     * The language its texts are written in ("en", "fr"), stamped by the Forge. Null in files written before
+     * languages existed: those are English. Not part of what the LLM writes.
+     */
+    val language: String? = null,
 )
 
 /** The quest is complete when the player holds [item] while standing in [location]. */

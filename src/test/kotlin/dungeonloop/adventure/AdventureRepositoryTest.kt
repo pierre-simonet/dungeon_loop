@@ -68,6 +68,17 @@ class AdventureRepositoryTest {
         }
 
         @Test
+        fun `a document keeps its language, and files written before languages existed have none`() {
+            val slug = repository.save("phare", doc.copy(language = "fr"))
+            assertThat(dir.resolve("$slug.json").readText()).contains("\"language\": \"fr\"")
+            assertThat((repository.load(slug) as LoadResult.Loaded).doc.language).isEqualTo("fr")
+
+            val old = repository.save("old", doc)
+            assertThat(dir.resolve("$old.json").readText()).doesNotContain("language")
+            assertThat((repository.load(old) as LoadResult.Loaded).doc.language).isNull()
+        }
+
+        @Test
         fun `creates the directory if needed and leaves no temp file behind`() {
             val nested = tmp.resolve("a").resolve("b")
 

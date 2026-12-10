@@ -136,12 +136,13 @@ class PromptLanguageTest {
     fun `a French forge writes in French, and its critic is not asked to`() {
         val llm = RoutingLlmClient(::forgeAnswer)
 
-        AdventureForge(llm, tracer, TokenBudget.UNLIMITED, ForgeSettings("writer", "critic", "persona")).forge("phare hanté", Language.FR)
+        val outcome = AdventureForge(llm, tracer, TokenBudget.UNLIMITED, ForgeSettings("writer", "critic", "persona")).forge("phare hanté", Language.FR)
 
         listOf("forge.premise", "forge.map", "forge.placement", "forge.persona").forEach {
             assertThat(llm.system(it)).describedAs(it).endsWith(rule)
         }
         assertThat(llm.system("forge.critic")).doesNotContain(rule)
+        assertThat((outcome as dungeonloop.workflow.forge.ForgeOutcome.Forged).doc.language).isEqualTo("fr")
     }
 
     @Test

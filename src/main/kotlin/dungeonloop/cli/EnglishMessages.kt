@@ -60,6 +60,8 @@ object EnglishMessages : Messages {
     override fun cannotRead(name: String, reason: String) = "Cannot read '$name': $reason"
     override fun notValidAdventure(name: String) = "'$name' is not a valid adventure"
     override fun notPlayable(name: String) = "'$name' is not playable"
+    override fun writtenIn(written: String, menus: String) =
+        "This adventure was written in $written: the narration will be in $menus, but place, item and character names stay as written."
 
     override val stateLabels = StateLabels(
         quest = "Quest:",
