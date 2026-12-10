@@ -6,6 +6,10 @@ out/
 *.iml
 traces/
 
+# IDE: VS Code settings and Eclipse JDT output (used by the VS Code Java extension).
+.vscode/
+bin/
+
 # Secrets: the API key goes in .env (see .env.example), which must never be committed.
 .env
 .env.*

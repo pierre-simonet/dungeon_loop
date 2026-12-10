@@ -54,6 +54,7 @@ class Repl(
             val input = terminal.readLineOrNull(false)?.trim() ?: break
             when {
                 input.isEmpty() -> continue
+                input.lowercase() in BARE_QUIT_WORDS -> break
                 input.startsWith("/") -> if (commands.handle(input, gm) == CommandResult.QUIT) break
                 gm.session.state.isOver -> terminal.println(yellow("The adventure is over. /state to review it, /quit to leave."))
                 else -> playTurn(input)
@@ -112,5 +113,10 @@ class Repl(
     private fun narrate(text: String) {
         terminal.println()
         terminal.println(text.safeForTerminal(), whitespace = Whitespace.PRE_WRAP)
+    }
+
+    private companion object {
+        /** Whole lines (trimmed, any case) that leave like /quit instead of being sent to the Game Master. */
+        val BARE_QUIT_WORDS = setOf("quit", "exit")
     }
 }

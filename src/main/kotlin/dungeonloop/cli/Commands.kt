@@ -55,7 +55,7 @@ class Commands(
             |  /state                     the game state, straight from the domain
             |  /stats                     tokens, cost and calls per component
             |  /trace off|summary|full    trace verbosity (full also prints the exact messages sent)
-            |  /quit                      leave
+            |  /quit                      leave (also: quit, exit)
             """.trimMargin(),
         )
     }
