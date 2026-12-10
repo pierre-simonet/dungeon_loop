@@ -65,6 +65,7 @@ class Repl(
         terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir, pipeline,
     )
     private lateinit var game: Game
+    private val text: Messages = EnglishMessages
 
     override fun run(args: ApplicationArguments) {
         game = newGame(SampleWorld.world(props.language))
@@ -83,11 +84,11 @@ class Repl(
                         intro()
                     }
                 }
-                game.session.state.isOver -> terminal.println(yellow("The adventure is over. /state to review it, /quit to leave."))
+                game.session.state.isOver -> terminal.println(yellow(text.adventureOver))
                 else -> playTurn(input)
             }
         }
-        terminal.println(gray("Trace saved to ${jsonlTracer.path}. Farewell!"))
+        terminal.println(gray(text.farewell(jsonlTracer.path)))
     }
 
     private fun newGame(world: World, engine: String? = null): Game =
@@ -97,25 +98,25 @@ class Repl(
         val world = game.session.state.world
         terminal.println(bold("\n=== ${world.title.safeForTerminal()} ==="))
         narrate(world.intro)
-        terminal.println(yellow("Quest: ${world.goal.description.safeForTerminal()}"))
+        terminal.println(yellow(text.questLine(world.goal.description.safeForTerminal())))
         if (!anthropic.isConfigured) {
-            terminal.println(red("No API key: set $API_KEY_VARIABLE or put it in ${DOT_ENV_FILE.toAbsolutePath()}."))
-            terminal.println(red("Commands work, but the Game Master cannot answer."))
+            terminal.println(red(text.noApiKey(API_KEY_VARIABLE, DOT_ENV_FILE.toAbsolutePath())))
+            terminal.println(red(text.noApiKeyEffect))
         }
-        terminal.println(gray("Engine: ${game.engineName} (/engine to switch). Type /help for commands. Trace: ${jsonlTracer.path}"))
+        terminal.println(gray(text.introHint(game.engineName, jsonlTracer.path)))
     }
 
     private fun playTurn(input: String) {
         val result = try {
             pipeline.play(input, game.engine)
         } catch (e: RuntimeException) {
-            terminal.println(red("Internal error: ${e.javaClass.simpleName}: ${e.message?.safeForTerminal()}"))
+            terminal.println(red(text.internalError(e.javaClass.simpleName, e.message?.safeForTerminal())))
             return
         }
         when (result) {
             is PlayResult.Answered -> {
                 narrate(result.reply)
-                terminal.println(gray("(${result.route.name.lowercase()}: answered by the router, no Game Master turn)"))
+                terminal.println(gray(text.routerAnswered(result.route.name.lowercase())))
             }
             is PlayResult.Played -> {
                 game.turnPlayed()
@@ -123,16 +124,16 @@ class Repl(
                     is TurnOutcome.Completed -> narrate(outcome.narration)
                     is TurnOutcome.Aborted -> {
                         if (outcome.partialText.isNotBlank()) narrate(outcome.partialText)
-                        terminal.println(red("[turn aborted: ${outcome.reason.description}]"))
+                        terminal.println(red(text.turnAborted(outcome.reason.description)))
                     }
                 }
-                if (result.corrected) terminal.println(gray("(narration corrected after the rules lawyer's check)"))
+                if (result.corrected) terminal.println(gray(text.narrationCorrected))
             }
         }
         val state = game.session.state
         when {
-            state.isQuestComplete -> terminal.println((green + bold)("\n*** QUEST COMPLETE ***"))
-            state.player.isDead -> terminal.println((red + bold)("\n*** YOU DIED ***"))
+            state.isQuestComplete -> terminal.println((green + bold)("\n${text.questComplete}"))
+            state.player.isDead -> terminal.println((red + bold)("\n${text.youDied}"))
         }
     }
 
