@@ -12,6 +12,8 @@ logging:
 # The API key comes from the ANTHROPIC_API_KEY environment variable or, if unset, from the git-ignored
 # .env file in the working directory (see .env.example). Never put it here.
 dungeon:
+  language: en                       # en | fr: what the player reads (story and menus); /language switches in game
+
   models:
     game-master: claude-sonnet-5-5   # the agent loop
     cheap: claude-haiku-5-5          # router, rules lawyer, workflow GM's classifier, Forge critic and personas

@@ -1,5 +1,6 @@
 package dungeonloop.cli
 
+import dungeonloop.i18n.Language
 import dungeonloop.llm.Effort
 import dungeonloop.llm.ThinkingDisplay
 import dungeonloop.trace.TraceLevel
@@ -25,6 +26,8 @@ data class DungeonProperties(
     val bench: Bench = Bench(),
     /** Fix the dice for reproducible sessions; empty = random. */
     val diceSeed: Long? = null,
+    /** What the player reads (story and menus) at startup; `/language` changes it in game. */
+    val language: Language = Language.EN,
 ) {
     data class Models(
         val gameMaster: String = "claude-sonnet-5-5",
