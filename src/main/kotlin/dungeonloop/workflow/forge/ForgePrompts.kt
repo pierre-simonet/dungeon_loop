@@ -29,7 +29,7 @@ internal object ForgePrompts {
         |- The key: one item with use {"kind":"unlock_exit","from":A,"to":B} where A<->B is the locked exit.
         |- Optional uses: {"kind":"heal","amount":1-10} (consumed when used) or {"kind":"set_flag","key":snake_case,"value":text}.
         |  Items with no mechanical effect have no "use".
-        |- 1 to 3 NPCs, each placed in an existing location. Their "role" is one sentence: who they are and what they want.
+        |- 2 or 3 NPCs (never more than 6), each placed in an existing location. Their "role" is one sentence: who they are and what they want.
         """.trimMargin()
 
     val premiseSystem = """

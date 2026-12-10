@@ -51,6 +51,8 @@ tasks.named<BootRun>("bootRun") {
 
 tasks.bootJar {
     archiveFileName.set("dungeon-loop.jar")
+    // Mordant's terminal detection uses JNA: allow its native access (JDK 24+ warns otherwise).
+    manifest { attributes("Enable-Native-Access" to "ALL-UNNAMED") }
 }
 
 tasks.jar {
