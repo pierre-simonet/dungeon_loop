@@ -74,7 +74,14 @@ class Commands(
             return CommandResult.Continue
         }
         terminal.println(gray("Forging an adventure about \"$clean\": a fixed sequence of LLM calls, watch the trace..."))
-        return when (val outcome = forge.forge(clean)) {
+        val outcome = try {
+            forge.forge(clean)
+        } catch (e: RuntimeException) { // a bug or an unexpected SDK error must not end the session
+            terminal.println(red("Internal error in the Forge: ${e.javaClass.simpleName}: ${e.message?.safeForTerminal()}"))
+            terminal.println(gray("You are still in the current adventure."))
+            return CommandResult.Continue
+        }
+        return when (outcome) {
             is ForgeOutcome.Failed -> {
                 terminal.println(red("The Forge failed at '${outcome.step}': ${outcome.reason.safeForTerminal()}"))
                 outcome.errors.take(MAX_ERRORS_SHOWN).forEach { terminal.println(red("  - ${it.safeForTerminal()}")) }

@@ -139,6 +139,19 @@ class AdventureCommandsTest {
         assertThat(Files.exists(adventures)).isFalse()
     }
 
+    @Test
+    fun `an unexpected exception in the Forge keeps the session and the current game`() {
+        val model = RoutingLlmClient { request ->
+            check(request.caller.component != "forge.map") { "unknown content block" }
+            Scripted.endTurn(answer(request))
+        }
+
+        val out = run("/new haunted lighthouse", "/state", "/quit", model = model)
+
+        assertThat(out).contains("Internal error in the Forge: IllegalStateException: unknown content block")
+        assertThat(out).contains("The Moonstone of Brackenford - after turn 0", "Farewell")
+    }
+
     private fun answer(request: LlmRequest): String = when (request.caller.component) {
         "forge.premise" -> encode(ForgeFixtures.premise)
         "forge.map" -> encode(ForgeFixtures.map)
