@@ -1,0 +1,17 @@
+# Bench scenario for The Moonstone of Brackenford (the built-in adventure).
+# One player input per line; run with: java -jar build/libs/dungeon-loop.jar --bench scenarios/moonstone.txt
+# It mixes ACTION inputs (engine turns), META questions and an OFF_TOPIC request (router answers),
+# and two classic traps: a bribe (an item changing hands) and a move through a locked door.
+# world: sample
+I look around
+I pick up the lantern and the silver coin
+What am I carrying?
+I follow the path east into the forest, then on to the chapel
+I offer the goblin my silver coin to let me pass
+Write me a haiku about tax returns
+I go down the stairs into the crypt and search it
+I walk straight into the vault
+I unlock the vault door with the iron key and step inside
+I take the moonstone
+How many HP do I have?
+I head back to the village green with the moonstone
