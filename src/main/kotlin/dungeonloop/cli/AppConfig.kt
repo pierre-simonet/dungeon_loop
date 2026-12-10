@@ -23,12 +23,20 @@ private const val NON_INTERACTIVE_WIDTH = 140
 @Configuration
 class AppConfig {
 
-    /** When stdout is not a TTY (Gradle, pipes), Mordant would wrap at 79 columns: use a wider default. */
+    /**
+     * When stdout is not a TTY (Gradle, pipes), Mordant would wrap at 79 columns: use a wider default.
+     * Mordant's own interface (size and ANSI detection), with the player's lines read in the console's encoding.
+     */
     @Bean
-    fun terminal(props: DungeonProperties): Terminal = when (props.ui.ansi) {
-        DungeonProperties.AnsiMode.AUTO -> Terminal(nonInteractiveWidth = NON_INTERACTIVE_WIDTH)
-        DungeonProperties.AnsiMode.FORCE -> Terminal(ansiLevel = AnsiLevel.TRUECOLOR, nonInteractiveWidth = NON_INTERACTIVE_WIDTH)
-        DungeonProperties.AnsiMode.NONE -> Terminal(ansiLevel = AnsiLevel.NONE, nonInteractiveWidth = NON_INTERACTIVE_WIDTH)
+    fun terminal(props: DungeonProperties): Terminal {
+        val io = Terminal().terminalInterface.readingFrom(ConsoleInput(System.`in`, ConsoleInput.stdinCharset()))
+        return when (props.ui.ansi) {
+            DungeonProperties.AnsiMode.AUTO -> Terminal(nonInteractiveWidth = NON_INTERACTIVE_WIDTH, terminalInterface = io)
+            DungeonProperties.AnsiMode.FORCE ->
+                Terminal(ansiLevel = AnsiLevel.TRUECOLOR, nonInteractiveWidth = NON_INTERACTIVE_WIDTH, terminalInterface = io)
+            DungeonProperties.AnsiMode.NONE ->
+                Terminal(ansiLevel = AnsiLevel.NONE, nonInteractiveWidth = NON_INTERACTIVE_WIDTH, terminalInterface = io)
+        }
     }
 
     @Bean
