@@ -14,7 +14,8 @@ logging:
 dungeon:
   models:
     game-master: claude-sonnet-5-5   # the agent loop
-    cheap: claude-haiku-5-5          # routing, critics, NPC personas (later phases)
+    cheap: claude-haiku-5-5          # the Forge's critic and NPC personas; routing (Phase 3)
+    forge: claude-sonnet-5-5         # the Forge's writer: premise, map, placement, fixer
 
   # Estimated cost, USD per million tokens. List prices as of 2026-12: check them on Anthropic's
   # pricing page. Unless set, cache-write defaults to 1.25x input (5-minute TTL) and cache-read
@@ -52,5 +53,14 @@ dungeon:
 
   player:
     max-hp: 20
+
+  forge:                           # the Adventure Forge workflow (/new <theme>)
+    max-retries: 2                 # retries per step when its gate rejects the output
+    max-fix-rounds: 2              # critic -> fixer rounds before keeping the best version
+    pass-score: 7.0                # mean of the critic's coherence, fun and solvability (1-10)
+    max-tokens: 16000
+    effort: low                    # one structured JSON answer per call: little reasoning needed
+    thinking-display: summarized
+    dir: adventures                # one <slug>.json per adventure (git-ignored)
 
   # dice-seed: 42                  # uncomment for reproducible dice

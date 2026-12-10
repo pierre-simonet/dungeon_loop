@@ -5,6 +5,7 @@ out/
 .idea/
 *.iml
 traces/
+adventures/
 
 # IDE: VS Code settings and Eclipse JDT output (used by the VS Code Java extension).
 .vscode/

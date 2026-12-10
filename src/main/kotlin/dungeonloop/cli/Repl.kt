@@ -7,6 +7,7 @@ import com.github.ajalt.mordant.rendering.TextColors.yellow
 import com.github.ajalt.mordant.rendering.TextStyles.bold
 import com.github.ajalt.mordant.rendering.Whitespace
 import com.github.ajalt.mordant.terminal.Terminal
+import dungeonloop.adventure.AdventureRepository
 import dungeonloop.agent.TokenBudget
 import dungeonloop.agent.TurnOutcome
 import dungeonloop.agent.gm.GameMaster
@@ -23,10 +24,13 @@ import dungeonloop.trace.TraceEvent
 import dungeonloop.trace.Tracer
 import dungeonloop.trace.UsageMeter
 import dungeonloop.trace.safeForTerminal
+import dungeonloop.workflow.forge.AdventureForge
+import dungeonloop.workflow.forge.ForgeSettings
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
+import java.nio.file.Path
 
 /** The interactive loop: read a line, run a command or a GM turn, print, repeat. */
 @Component
@@ -43,7 +47,25 @@ class Repl(
 ) : ApplicationRunner {
 
     private val budget = TokenBudget(props.agent.sessionTokenBudget) { meter.session.usage.totalTokens }
-    private val commands = Commands(terminal, terminalTracer, meter, budget, jsonlTracer.path)
+    private val adventuresDir = Path.of(props.forge.dir)
+    private val forge = AdventureForge(
+        llm,
+        tracer,
+        budget,
+        ForgeSettings(
+            writerModel = props.models.forge,
+            criticModel = props.models.cheap,
+            personaModel = props.models.cheap,
+            maxRetries = props.forge.maxRetries,
+            maxFixRounds = props.forge.maxFixRounds,
+            passScore = props.forge.passScore,
+            maxTokens = props.forge.maxTokens,
+            effort = props.forge.effort,
+            thinkingDisplay = props.forge.thinkingDisplay,
+        ),
+    )
+    private val commands =
+        Commands(terminal, terminalTracer, meter, budget, jsonlTracer.path, forge, AdventureRepository(adventuresDir), adventuresDir)
     private lateinit var gm: GameMaster
 
     override fun run(args: ApplicationArguments) {
@@ -55,7 +77,14 @@ class Repl(
             when {
                 input.isEmpty() -> continue
                 input.lowercase() in BARE_QUIT_WORDS -> break
-                input.startsWith("/") -> if (commands.handle(input, gm) == CommandResult.QUIT) break
+                input.startsWith("/") -> when (val result = commands.handle(input, gm)) {
+                    CommandResult.Quit -> break
+                    CommandResult.Continue -> Unit
+                    is CommandResult.StartGame -> {
+                        gm = newGame(result.world)
+                        intro()
+                    }
+                }
                 gm.session.state.isOver -> terminal.println(yellow("The adventure is over. /state to review it, /quit to leave."))
                 else -> playTurn(input)
             }
@@ -79,9 +108,9 @@ class Repl(
 
     private fun intro() {
         val world = gm.session.state.world
-        terminal.println(bold("\n=== ${world.title} ==="))
+        terminal.println(bold("\n=== ${world.title.safeForTerminal()} ==="))
         narrate(world.intro)
-        terminal.println(yellow("Quest: ${world.goal.description}"))
+        terminal.println(yellow("Quest: ${world.goal.description.safeForTerminal()}"))
         if (!anthropic.isConfigured) {
             terminal.println(red("No API key: set $API_KEY_VARIABLE or put it in ${DOT_ENV_FILE.toAbsolutePath()}."))
             terminal.println(red("Commands work, but the Game Master cannot answer."))

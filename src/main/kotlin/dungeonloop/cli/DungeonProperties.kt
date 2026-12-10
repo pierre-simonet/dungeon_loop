@@ -17,10 +17,16 @@ data class DungeonProperties(
     val llm: Llm = Llm(),
     val ui: Ui = Ui(),
     val player: Player = Player(),
+    val forge: Forge = Forge(),
     /** Fix the dice for reproducible sessions; empty = random. */
     val diceSeed: Long? = null,
 ) {
-    data class Models(val gameMaster: String = "claude-sonnet-5-5", val cheap: String = "claude-haiku-5-5")
+    data class Models(
+        val gameMaster: String = "claude-sonnet-5-5",
+        val cheap: String = "claude-haiku-5-5",
+        /** The Forge's writer: premise, map, placement and fixer. Critic and personas use [cheap]. */
+        val forge: String = "claude-sonnet-5-5",
+    )
 
     /** [cacheRead] / [cacheWrite] (yml: `cache-read` / `cache-write`): null = derived from [input]. */
     data class Price(
@@ -46,6 +52,17 @@ data class DungeonProperties(
     data class Ui(val ansi: AnsiMode = AnsiMode.AUTO)
 
     data class Player(val maxHp: Int = 20)
+
+    /** The Adventure Forge (Phase 2 workflow). */
+    data class Forge(
+        val maxRetries: Int = 2,
+        val maxFixRounds: Int = 2,
+        val passScore: Double = 7.0,
+        val maxTokens: Int = 16_000,
+        val effort: Effort = Effort.LOW,
+        val thinkingDisplay: ThinkingDisplay = ThinkingDisplay.SUMMARIZED,
+        val dir: String = "adventures",
+    )
 
     enum class AnsiMode { AUTO, FORCE, NONE }
 }
