@@ -395,7 +395,7 @@ class TraceTest {
         fun json(text: String) = Json.parseToJsonElement(text).jsonObject
         val lines = Files.readAllLines(tracer.path).map { JsonObject(json(it) - "ts") }
         assertThat(lines).containsExactly(
-            json("""{"type":"workflow_started","workflow":"forge","input":"haunted lighthouse"}"""),
+            json("""{"type":"workflow_started","workflow":"forge","input":"haunted lighthouse","nested":false}"""),
             json(
                 """{"type":"gate_checked","caller":{"component":"forge.persona","iteration":2,"detail":"snikt"},
                    "errors":["missing field 'voice'"]}""",

@@ -58,7 +58,12 @@ sealed interface TraceEvent {
     /** A code-driven workflow (e.g. the adventure forge) begins; the meter's `turn` totals restart here. */
     @Serializable
     @SerialName("workflow_started")
-    data class WorkflowStarted(val workflow: String, val input: String) : TraceEvent
+    data class WorkflowStarted(
+        val workflow: String,
+        val input: String,
+        /** Run inside a player turn (e.g. a GM tool): the meter keeps that turn's totals running. */
+        val nested: Boolean = false,
+    ) : TraceEvent
 
     /** A deterministic check of an LLM answer. `errors` is empty when it passed. */
     @Serializable

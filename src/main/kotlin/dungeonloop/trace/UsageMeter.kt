@@ -66,7 +66,7 @@ class UsageMeter : Tracer {
                 if (event.issues.isNotEmpty()) lawyerMismatches++
             }
             is TraceEvent.ActionRejected -> update(event.caller.component) { it.plusRejected() }
-            is TraceEvent.WorkflowStarted -> turn = Totals()
+            is TraceEvent.WorkflowStarted -> if (!event.nested) turn = Totals()
             is TraceEvent.LlmCallCompleted -> update(event.caller.component) { it.plusCall(event.response.usage, event.costUsd) }
             is TraceEvent.ToolExecuted -> update(event.caller.component) { it.plusTool(event.result.isError) }
             is TraceEvent.LoopAborted -> update(event.caller.component) { it.plusAbort() }

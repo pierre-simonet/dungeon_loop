@@ -41,4 +41,9 @@ fun GameEvent.toTrace(): TraceEvent.StateChanged = when (this) {
     is GameEvent.ItemGiven -> TraceEvent.StateChanged("item_given", "$item -> $npc")
     is GameEvent.HpChanged -> TraceEvent.StateChanged("hp_changed", "$old -> $new ($reason)")
     is GameEvent.FlagSet -> TraceEvent.StateChanged("flag_set", "$key=$value")
+    is GameEvent.AreaAdded -> TraceEvent.StateChanged(
+        "area_added",
+        "${locations.joinToString()} (from $anchor)${if (items.isEmpty()) "" else ", items ${items.joinToString()}"}" +
+            if (npcs.isEmpty()) "" else ", npcs ${npcs.joinToString()}",
+    )
 }
