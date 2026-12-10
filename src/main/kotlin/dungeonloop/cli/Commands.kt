@@ -103,7 +103,7 @@ class Commands(
             "Session token budget: ${fmt(used)} / ${fmt(budget.limit)} " +
                 "(${String.format(Locale.ROOT, "%.1f", 100.0 * used / budget.limit)}%)",
         )
-        terminal.println(gray("Prices come from dungeon.pricing in application.yml (\$0 = not filled in yet)."))
+        terminal.println(gray("Estimated from dungeon.pricing in application.yml. \"input\" is the total: it includes cache rd and cache wr."))
         terminal.println(gray("Trace file: $traceFile"))
     }
 

@@ -10,6 +10,10 @@ traces/
 .vscode/
 bin/
 
+# Claude Code: local settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
 # Secrets: the API key goes in .env (see .env.example), which must never be committed.
 .env
 .env.*
