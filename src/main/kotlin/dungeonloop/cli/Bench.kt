@@ -219,8 +219,8 @@ class BenchRunner(
         terminal.println(
             table {
                 borderType = BorderType.ASCII
-                header { row(listOf("metric") + results.map { it.engine }) }
-                body { rows.forEach { row(it) } }
+                header { row(*(listOf("metric") + results.map { it.engine }).toTypedArray()) }
+                body { rows.forEach { row(*it.toTypedArray()) } }
             },
         )
         terminal.println(
