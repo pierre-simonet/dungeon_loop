@@ -84,7 +84,7 @@ class Commands(
         }
         terminal.println(gray(text.forging(clean)))
         val outcome = try {
-            forge.forge(clean)
+            forge.forge(clean, ui.current) // a new adventure takes the menus' language
         } catch (e: RuntimeException) { // a bug or an unexpected SDK error must not end the session
             terminal.println(red(text.forgeInternalError(e.javaClass.simpleName, e.message?.safeForTerminal())))
             terminal.println(gray(text.stillInCurrentAdventure))

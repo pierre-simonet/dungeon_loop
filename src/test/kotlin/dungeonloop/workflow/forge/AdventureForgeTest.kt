@@ -1,6 +1,7 @@
 package dungeonloop.workflow.forge
 
 import dungeonloop.agent.TokenBudget
+import dungeonloop.i18n.Language
 import dungeonloop.llm.LlmRequest
 import dungeonloop.llm.LlmResponse
 import dungeonloop.llm.RoutingLlmClient
@@ -47,7 +48,7 @@ class AdventureForgeTest {
 
     private fun forge(script: Script, theme: String = "haunted lighthouse"): Pair<ForgeOutcome, RoutingLlmClient> {
         val llm = RoutingLlmClient(script::answer)
-        return AdventureForge(llm, tracer, TokenBudget.UNLIMITED, settings).forge(theme) to llm
+        return AdventureForge(llm, tracer, TokenBudget.UNLIMITED, settings).forge(theme, Language.EN) to llm
     }
 
     private fun RoutingLlmClient.calls(component: String) = requests.filter { it.caller.component == component }

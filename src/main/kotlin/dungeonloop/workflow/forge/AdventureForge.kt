@@ -71,7 +71,7 @@ class AdventureForge(
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     /** [language]: the adventure is written in it (names, descriptions, personas); ids stay ASCII. */
-    fun forge(theme: String, language: Language = Language.EN): ForgeOutcome {
+    fun forge(theme: String, language: Language): ForgeOutcome {
         val start = nanoTime()
         tracer.record(TraceEvent.WorkflowStarted(WORKFLOW, theme))
         val outcome = when (val result = pipeline(theme.trim(), language)) {

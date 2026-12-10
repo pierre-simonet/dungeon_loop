@@ -5,6 +5,7 @@ import com.github.ajalt.mordant.terminal.TerminalRecorder
 import dungeonloop.adventure.AdventureJson
 import dungeonloop.adventure.AdventureRepository
 import dungeonloop.adventure.ItemDoc
+import dungeonloop.i18n.Language
 import dungeonloop.llm.AnthropicLlmClient
 import dungeonloop.llm.LlmClient
 import dungeonloop.llm.LlmRequest
@@ -128,6 +129,17 @@ class AdventureCommandsTest {
         assertThat(out).contains("forge: haunted lighthouse", "=== The Drowned Lamp ===", "Saved:")
         assertThat(Files.exists(adventures.resolve("haunted-lighthouse.json"))).isTrue()
         assertThat(out).contains("The Drowned Lamp - after turn 0")
+    }
+
+    @Test
+    fun `after language fr, new forges a French adventure and plays it in French`() {
+        val model = RoutingLlmClient { request -> Scripted.endTurn(answer(request)) }
+
+        val out = run("/language fr", "/new phare hanté", "/state", "/quit", model = model)
+
+        assertThat(model.requests.first { it.caller.component == "forge.premise" }.system).endsWith(Language.FR.promptRule)
+        assertThat(Files.readString(adventures.resolve("phare-hante.json"))).contains("\"language\": \"fr\"")
+        assertThat(out).contains("histoire : français")
     }
 
     @Test
