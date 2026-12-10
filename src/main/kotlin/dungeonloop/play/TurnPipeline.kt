@@ -40,7 +40,7 @@ class TurnPipeline(
     @Volatile var lawyerMode: LawyerMode,
 ) {
     fun play(input: String, engine: GameEngine): PlayResult {
-        val decision = router?.route(input, engine.session.state)
+        val decision = router?.route(input, engine.session.state, engine.session.language)
         if (decision != null && decision.route != Route.ACTION) return PlayResult.Answered(decision.route, decision.reply)
 
         val before = engine.session.events.size

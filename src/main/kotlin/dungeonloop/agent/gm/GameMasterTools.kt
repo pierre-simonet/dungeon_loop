@@ -199,7 +199,7 @@ class GameMasterTools(
         if (sideQuestsSpawned >= maxSideQuests) {
             ToolOutput.Error("No more side quests in this session (max $maxSideQuests).")
         } else {
-            when (val outcome = forge.forge(args.string("hint"), state)) {
+            when (val outcome = forge.forge(args.string("hint"), state, session.language)) {
                 is SideQuestOutcome.Failed -> ToolOutput.Error(
                     "No side quest was created (nothing changed): ${outcome.reason}." +
                         outcome.errors.joinToString("") { "\n- $it" },

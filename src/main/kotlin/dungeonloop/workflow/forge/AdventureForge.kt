@@ -14,6 +14,7 @@ import dungeonloop.domain.validateMap
 import dungeonloop.domain.validateNpcDetails
 import dungeonloop.domain.validatePlayable
 import dungeonloop.domain.validateWorld
+import dungeonloop.i18n.Language
 import dungeonloop.llm.CallSite
 import dungeonloop.llm.Effort
 import dungeonloop.llm.LlmClient
@@ -69,47 +70,48 @@ class AdventureForge(
     private val settings: ForgeSettings,
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
-    fun forge(theme: String): ForgeOutcome {
+    /** [language]: the adventure is written in it (names, descriptions, personas); ids stay ASCII. */
+    fun forge(theme: String, language: Language = Language.EN): ForgeOutcome {
         val start = nanoTime()
         tracer.record(TraceEvent.WorkflowStarted(WORKFLOW, theme))
-        val outcome = pipeline(theme.trim())
+        val outcome = pipeline(theme.trim(), language)
         tracer.record(TraceEvent.WorkflowEnded(WORKFLOW, outcome.describe(), elapsedMs(start)))
         return outcome
     }
 
-    private fun pipeline(theme: String): ForgeOutcome {
+    private fun pipeline(theme: String, language: Language): ForgeOutcome {
         if (theme.isEmpty() || theme.length > MAX_THEME || theme.any { it.isISOControl() }) {
             return ForgeOutcome.Failed("input", "the theme must be 1 to $MAX_THEME printable characters")
         }
         // 1. Prompt chaining, each step behind its gate. A failed step ends the workflow, clearly.
-        val premise = timed("premise") { premiseStep(theme) }.valueOr("premise") { return it }
-        val map = timed("map") { mapStep(premise) }.valueOr("map") { return it }
-        val placement = timed("placement") { placementStep(premise, map) }.valueOr("placement") { return it }
+        val premise = timed("premise") { premiseStep(theme, language) }.valueOr("premise") { return it }
+        val map = timed("map") { mapStep(premise, language) }.valueOr("map") { return it }
+        val placement = timed("placement") { placementStep(premise, map, language) }.valueOr("placement") { return it }
         // 2. Parallelization: one persona per NPC, concurrently.
-        val adventure = personas(assemble(premise, map, placement)).valueOr("personas") { return it }
+        val adventure = personas(assemble(premise, map, placement), language).valueOr("personas") { return it }
         // 3. Evaluator-optimizer.
-        return criticLoop(adventure)
+        return criticLoop(adventure, language)
     }
 
     // ---- the steps ---------------------------------------------------------------------------
 
-    private fun premiseStep(theme: String) = step(
-        CallSite("$WORKFLOW.premise"), settings.writerModel, ForgePrompts.premiseSystem, ForgeSchemas.premise,
+    private fun premiseStep(theme: String, language: Language) = step(
+        CallSite("$WORKFLOW.premise"), settings.writerModel, ForgePrompts.premiseSystem(language), ForgeSchemas.premise,
         ForgePrompts.premise(theme), PremiseDoc.serializer(), ::premiseErrors,
     )
 
-    private fun mapStep(premise: PremiseDoc) = step(
-        CallSite("$WORKFLOW.map"), settings.writerModel, ForgePrompts.designerSystem, ForgeSchemas.map,
+    private fun mapStep(premise: PremiseDoc, language: Language) = step(
+        CallSite("$WORKFLOW.map"), settings.writerModel, ForgePrompts.designerSystem(language), ForgeSchemas.map,
         ForgePrompts.map(premise.toPromptJson()), MapDoc.serializer(),
     ) { map -> mapErrors(premise, map) }
 
-    private fun placementStep(premise: PremiseDoc, map: MapDoc) = step(
-        CallSite("$WORKFLOW.placement"), settings.writerModel, ForgePrompts.designerSystem, ForgeSchemas.placement,
+    private fun placementStep(premise: PremiseDoc, map: MapDoc, language: Language) = step(
+        CallSite("$WORKFLOW.placement"), settings.writerModel, ForgePrompts.designerSystem(language), ForgeSchemas.placement,
         ForgePrompts.placement(premise.toPromptJson(), promptJson.encodeToString(MapDoc.serializer(), map)), PlacementDoc.serializer(),
     ) { placement -> worldErrors(assemble(premise, map, placement), ::validateWorld) }
 
-    private fun personaStep(draft: AdventureDoc, draftWorld: World, npc: NpcDoc) = step(
-        CallSite("$WORKFLOW.persona", detail = npc.id), settings.personaModel, ForgePrompts.personaSystem, ForgeSchemas.persona,
+    private fun personaStep(draft: AdventureDoc, draftWorld: World, npc: NpcDoc, language: Language) = step(
+        CallSite("$WORKFLOW.persona", detail = npc.id), settings.personaModel, ForgePrompts.personaSystem(language), ForgeSchemas.persona,
         ForgePrompts.persona(ForgePrompts.summary(draft), npc.name, npc.id, role = npc.persona, location = npc.location),
         PersonaDoc.serializer(),
     ) { persona ->
@@ -123,12 +125,12 @@ class AdventureForge(
         ForgePrompts.critic(adventure.toPromptJson()), CriticDoc.serializer(),
     ) { critic -> critic.scores.filterValues { it !in 1..10 }.map { (name, score) -> "'$name' must be an integer from 1 to 10, not $score." } }
 
-    private fun fixerStep(adventure: AdventureDoc, critic: CriticDoc, round: Int): StepResult<AdventureDoc> {
+    private fun fixerStep(adventure: AdventureDoc, critic: CriticDoc, round: Int, language: Language): StepResult<AdventureDoc> {
         val feedback = critic.feedback.take(MAX_FEEDBACK).ifEmpty {
             listOf("Raise the lowest scores: coherence ${critic.coherence}, fun ${critic.enjoyment}, solvability ${critic.solvability}.")
         }
         return step(
-            CallSite("$WORKFLOW.fixer", detail = "round $round"), settings.writerModel, ForgePrompts.designerSystem, ForgeSchemas.adventure,
+            CallSite("$WORKFLOW.fixer", detail = "round $round"), settings.writerModel, ForgePrompts.designerSystem(language), ForgeSchemas.adventure,
             ForgePrompts.fixer(adventure.toPromptJson(), feedback), AdventureDoc.serializer(),
         ) { fixed -> worldErrors(fixed, ::validatePlayable) } // the fixer may add NPCs: they need personas too
     }
@@ -136,7 +138,7 @@ class AdventureForge(
     // ---- parallelization ---------------------------------------------------------------------
 
     /** One persona step per NPC, all at once. Any failure fails the whole step (SDK retries already cover blips). */
-    private fun personas(draft: AdventureDoc): StepResult<AdventureDoc> {
+    private fun personas(draft: AdventureDoc, language: Language): StepResult<AdventureDoc> {
         if (draft.npcs.isEmpty()) return StepResult.Passed(draft, 0)
         val draftWorld = (draft.toWorld() as DocMapping.Mapped).world // the placement gate has just accepted it
         val start = nanoTime()
@@ -144,7 +146,7 @@ class AdventureForge(
             draft.npcs.map { npc ->
                 async(Dispatchers.IO) {
                     val stepStart = nanoTime()
-                    Triple(npc, personaStep(draft, draftWorld, npc), elapsedMs(stepStart))
+                    Triple(npc, personaStep(draft, draftWorld, npc, language), elapsedMs(stepStart))
                 }
             }.awaitAll()
         }
@@ -167,7 +169,7 @@ class AdventureForge(
 
     // ---- evaluator-optimizer -----------------------------------------------------------------
 
-    private fun criticLoop(first: AdventureDoc): ForgeOutcome {
+    private fun criticLoop(first: AdventureDoc, language: Language): ForgeOutcome {
         var current = first
         var best: Pair<AdventureDoc, Double>? = null
         val rounds = mutableListOf<CriticRound>()
@@ -181,7 +183,7 @@ class AdventureForge(
             if (best == null || critic.overall > best.second) best = current to critic.overall
             if (critic.overall >= settings.passScore) return finish(current, rounds, passed = true)
             if (round > settings.maxFixRounds) break
-            current = when (val fixed = timed("fixer round $round") { fixerStep(current, critic, round) }) {
+            current = when (val fixed = timed("fixer round $round") { fixerStep(current, critic, round, language) }) {
                 is StepResult.Passed -> fixed.value
                 is StepResult.Failed -> break
             }

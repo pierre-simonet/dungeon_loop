@@ -28,7 +28,7 @@ class TurnPipelineTest {
     /** An engine whose turn takes the key (a real state change) and narrates [narration]. */
     private inner class FakeEngine(private val narration: String) : GameEngine {
         override val name = "fake"
-        override val session = GameSession(TestWorld.start(), Dice.seeded(1), tracer)
+        override val session = GameSession(TestWorld.start(), Dice.seeded(1), tracer = tracer)
         val inputs = mutableListOf<String>()
         val critiques = mutableListOf<String>()
 

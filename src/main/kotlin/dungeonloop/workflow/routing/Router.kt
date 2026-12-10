@@ -2,6 +2,7 @@ package dungeonloop.workflow.routing
 
 import dungeonloop.agent.TokenBudget
 import dungeonloop.domain.GameState
+import dungeonloop.i18n.Language
 import dungeonloop.llm.CallSite
 import dungeonloop.llm.Effort
 import dungeonloop.llm.LlmClient
@@ -39,7 +40,8 @@ class Router(
     private val budget: TokenBudget,
     private val settings: RouterSettings,
 ) {
-    fun route(input: String, state: GameState): RouteDecision {
+    /** [language]: the story's language, for the reply the player sees. */
+    fun route(input: String, state: GameState, language: Language = Language.EN): RouteDecision {
         val result = runGatedStep(
             caller = CALLER,
             prompt = RouterPrompt.user(input, state),
@@ -51,7 +53,7 @@ class Router(
                 LlmRequest(
                     caller = site,
                     model = settings.model,
-                    system = RouterPrompt.system,
+                    system = RouterPrompt.system(language),
                     messages = messages,
                     maxTokens = settings.maxTokens,
                     effort = settings.effort,

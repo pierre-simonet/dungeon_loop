@@ -1,6 +1,7 @@
 package dungeonloop.workflow.forge
 
 import dungeonloop.adventure.AdventureDoc
+import dungeonloop.i18n.Language
 
 /**
  * The Forge's prompts. They state the same rules the gates enforce, so most answers pass the
@@ -32,10 +33,12 @@ internal object ForgePrompts {
         |- 2 or 3 NPCs (never more than 6), each placed in an existing location. Their "role" is one sentence: who they are and what they want.
         """.trimMargin()
 
-    val premiseSystem = """
+    fun premiseSystem(language: Language = Language.EN) = language.appendTo(
+        """
         |You are the premise writer of the Adventure Forge, which generates short text adventures (15 to 30 minutes of play)
         |for a Game Master AI. Answer with JSON only, following the schema.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     fun premise(theme: String) = """
         |Theme (from the player): "$theme"
@@ -48,10 +51,13 @@ internal object ForgePrompts {
         |- quest: one sentence of the form "bring <a specific object> to <a specific place>".
         """.trimMargin()
 
-    val designerSystem = """
+    /** Map, placement and fixer: everything that writes the world's names and descriptions. */
+    fun designerSystem(language: Language = Language.EN) = language.appendTo(
+        """
         |You are the level designer of the Adventure Forge. You turn a premise into a small, coherent, solvable world for a
         |text adventure run by a Game Master AI. Answer with JSON only, following the schema.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     fun map(premise: String) = """
         |Premise:
@@ -74,10 +80,12 @@ internal object ForgePrompts {
         |$PLACEMENT_RULES
         """.trimMargin()
 
-    val personaSystem = """
+    fun personaSystem(language: Language = Language.EN) = language.appendTo(
+        """
         |You write NPC personas for a Game Master AI who will voice them in a text adventure. Answer with JSON only,
         |following the schema.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     fun persona(adventureSummary: String, npcName: String, npcId: String, role: String, location: String) = """
         |Adventure:

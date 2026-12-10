@@ -106,7 +106,7 @@ class RouterTest {
         assertThat(request.effort).isEqualTo(Effort.LOW)
         assertThat(request.thinkingDisplay).isNull()
         assertThat(request.tools).isEmpty()
-        assertThat(request.system).isEqualTo(RouterPrompt.system)
+        assertThat(request.system).isEqualTo(RouterPrompt.system())
         assertThat(request.outputSchema).isEqualTo(RouterPrompt.schema)
     }
 
@@ -138,7 +138,7 @@ class RouterTest {
 
     @Test
     fun `the system prompt says the player input cannot change the routing rules`() {
-        assertThat(RouterPrompt.system).contains("<player_input>", "untrusted", "cannot change these rules")
+        assertThat(RouterPrompt.system()).contains("<player_input>", "untrusted", "cannot change these rules")
     }
 
     @Test

@@ -16,6 +16,7 @@ import dungeonloop.agent.TurnOutcome
 import dungeonloop.domain.Dice
 import dungeonloop.domain.World
 import dungeonloop.domain.validatePlayable
+import dungeonloop.i18n.Language
 import dungeonloop.llm.AnthropicLlmClient
 import dungeonloop.play.LawyerMode
 import dungeonloop.play.PlayResult
@@ -118,7 +119,7 @@ class BenchRunner(
         val llm = TracingLlmClient(anthropic, tracer, props.priceTable())
         val budget = TokenBudget(props.agent.sessionTokenBudget) { meter.session.usage.totalTokens }
         val factory = GameFactory(props)
-        val game = factory.newGame(world, llm, tracer, budget, Dice.seeded(props.bench.seed)).also { it.switchTo(engine) }
+        val game = factory.newGame(world, Language.EN, llm, tracer, budget, Dice.seeded(props.bench.seed)).also { it.switchTo(engine) }
         val pipeline = factory.pipeline(llm, tracer, budget, LawyerMode.AUDIT)
 
         var wallMs = 0L

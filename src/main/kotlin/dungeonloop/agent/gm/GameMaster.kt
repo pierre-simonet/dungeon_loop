@@ -37,7 +37,7 @@ class GameMaster(
     val agent = AgentSpec(
         name = "gm",
         model = settings.model,
-        systemPrompt = gameMasterPrompt(session.state.world, sideQuests = sideQuests != null),
+        systemPrompt = gameMasterPrompt(session.state.world, sideQuests = sideQuests != null, language = session.language),
         tools = GameMasterTools(session, sideQuests, maxSideQuests).registry(),
         maxIterations = settings.maxIterations,
         maxTokens = settings.maxTokens,

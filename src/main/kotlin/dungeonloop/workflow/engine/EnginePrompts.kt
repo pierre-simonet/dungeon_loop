@@ -8,6 +8,7 @@ import dungeonloop.domain.LocationId
 import dungeonloop.domain.NpcId
 import dungeonloop.domain.World
 import dungeonloop.domain.describe
+import dungeonloop.i18n.Language
 
 /** A past turn as the prompts show it: what the player typed and what they were told. */
 data class PastTurn(val input: String, val narration: String)
@@ -79,7 +80,8 @@ internal object EnginePrompts {
         |$INPUT_RULE
         """.trimMargin()
 
-    fun narrateSystem(world: World) = """
+    fun narrateSystem(world: World, language: Language = Language.EN) = language.appendTo(
+        """
         |You are the narrator of "${world.title}", a text adventure played in a terminal. The game engine has already
         |resolved the player's turn: you receive what the player tried, the dice roll, the state changes the engine
         |applied and the actions it refused. You tell the player what happens.
@@ -97,7 +99,8 @@ internal object EnginePrompts {
         |Narration style: second person, present tense, vivid but short (at most about 120 words). End on what the
         |player perceives or a hook; do not list options unless asked. If the quest is complete or the player is dead,
         |narrate a fitting ending.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     // The user prompts are joined, never trimMargin()-ed: a margin trim would also eat a "|" the player typed.
 
@@ -134,9 +137,12 @@ internal object EnginePrompts {
         "Rewrite it so it only states what the applied changes support. Answer with the corrected narration only.",
     )
 
-    fun gameOver(state: GameState): String =
-        "The adventure is over: ${if (state.player.isDead) "you have fallen" else "the quest is complete"}. " +
+    fun gameOver(state: GameState, language: Language = Language.EN): String = when (language) {
+        Language.EN -> "The adventure is over: ${if (state.player.isDead) "you have fallen" else "the quest is complete"}. " +
             "Nothing more can happen in this world."
+        Language.FR -> "L'aventure est terminée : ${if (state.player.isDead) "vous avez succombé" else "la quête est accomplie"}. " +
+            "Plus rien ne peut arriver dans ce monde."
+    }
 
     // ---- rendering ---------------------------------------------------------------------------
 

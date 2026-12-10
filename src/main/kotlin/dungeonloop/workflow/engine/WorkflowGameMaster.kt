@@ -56,7 +56,7 @@ class WorkflowGameMaster(
 ) : GameEngine {
     override val name = "workflow"
 
-    private val narrateSystem = EnginePrompts.narrateSystem(session.state.world)
+    private val narrateSystem = EnginePrompts.narrateSystem(session.state.world, session.language)
 
     var turn = 0
         private set
@@ -95,7 +95,7 @@ class WorkflowGameMaster(
     }
 
     private fun runTurn(input: String): TurnOutcome {
-        if (session.state.isOver) return TurnOutcome.Completed(EnginePrompts.gameOver(session.state), 0)
+        if (session.state.isOver) return TurnOutcome.Completed(EnginePrompts.gameOver(session.state, session.language), 0)
         var calls = 0
         fun abort(reason: AbortReason) = TurnOutcome.Aborted(reason, "", calls)
 

@@ -91,7 +91,7 @@ class Repl(
     }
 
     private fun newGame(world: World, engine: String? = null): Game =
-        factory.newGame(world, llm, tracer, budget).also { new -> engine?.let(new::switchTo) }
+        factory.newGame(world, props.language, llm, tracer, budget).also { new -> engine?.let(new::switchTo) }
 
     private fun intro() {
         val world = game.session.state.world

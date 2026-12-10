@@ -8,6 +8,7 @@ import dungeonloop.agent.gm.GameSession
 import dungeonloop.domain.Dice
 import dungeonloop.domain.GameState
 import dungeonloop.domain.World
+import dungeonloop.i18n.Language
 import dungeonloop.llm.LlmClient
 import dungeonloop.play.LawyerMode
 import dungeonloop.play.TurnPipeline
@@ -55,8 +56,9 @@ class Game(val session: GameSession, private val engines: Map<String, GameEngine
 /** The same wiring for the REPL and the bench: games, their two engines, and the turn pipeline. */
 class GameFactory(private val props: DungeonProperties) {
 
-    fun newGame(world: World, llm: LlmClient, tracer: Tracer, budget: TokenBudget, dice: Dice = defaultDice()): Game {
-        val session = GameSession(GameState.start(world, maxHp = props.player.maxHp), dice, tracer)
+    /** [language]: the story's language for this whole game (the menus may change later; the story does not). */
+    fun newGame(world: World, language: Language, llm: LlmClient, tracer: Tracer, budget: TokenBudget, dice: Dice = defaultDice()): Game {
+        val session = GameSession(GameState.start(world, maxHp = props.player.maxHp), dice, language, tracer)
         tracer.record(TraceEvent.SessionStarted(world.title, models()))
         val sideQuests = if (props.sideQuest.maxPerSession > 0) {
             SideQuestForge(llm, tracer, budget, SideQuestSettings(model = props.models.forge))

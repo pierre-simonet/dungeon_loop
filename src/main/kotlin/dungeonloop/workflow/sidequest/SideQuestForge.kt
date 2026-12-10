@@ -16,6 +16,7 @@ import dungeonloop.domain.RuleViolation
 import dungeonloop.domain.World
 import dungeonloop.domain.WorldLimits
 import dungeonloop.domain.addArea
+import dungeonloop.i18n.Language
 import dungeonloop.llm.CallSite
 import dungeonloop.llm.Effort
 import dungeonloop.llm.LlmClient
@@ -69,16 +70,17 @@ class SideQuestForge(
     private val budget: TokenBudget,
     private val settings: SideQuestSettings,
 ) {
-    fun forge(hint: String, state: GameState): SideQuestOutcome {
+    /** [language]: the story's language, so the new area's names and descriptions match the game. */
+    fun forge(hint: String, state: GameState, language: Language = Language.EN): SideQuestOutcome {
         val start = System.nanoTime()
         // Nested: it runs inside a Game Master turn, and the meter must keep counting that turn's totals.
         tracer.record(TraceEvent.WorkflowStarted(WORKFLOW, hint, nested = true))
-        val outcome = pipeline(hint.trim(), state)
+        val outcome = pipeline(hint.trim(), state, language)
         tracer.record(TraceEvent.WorkflowEnded(WORKFLOW, outcome.describe(), elapsedMs(start)))
         return outcome
     }
 
-    private fun pipeline(hint: String, state: GameState): SideQuestOutcome {
+    private fun pipeline(hint: String, state: GameState, language: Language): SideQuestOutcome {
         // Checks that need no model: each would otherwise cost every attempt of a step that cannot pass.
         if (hint.isEmpty() || hint.length > MAX_HINT || hint.any { it.isISOControl() }) {
             return SideQuestOutcome.Failed("the hint must be 1 to $MAX_HINT printable characters")
@@ -89,18 +91,18 @@ class SideQuestForge(
             return SideQuestOutcome.Failed("the world is full: it cannot hold one more location and one more item")
         }
 
-        val idea = timed("idea") { ideaStep(hint, state) }.valueOr("idea") { return it }
-        val area = timed("area") { areaStep(idea, state, limits) }.valueOr("area") { return it }
+        val idea = timed("idea") { ideaStep(hint, state, language) }.valueOr("idea") { return it }
+        val area = timed("area") { areaStep(idea, state, limits, language) }.valueOr("area") { return it }
         val addition = (area.toAddition(state.player.location) as AreaMapping.Mapped).area // the area gate has just mapped it
         return SideQuestOutcome.Ready(SideQuest(idea.title, idea.objective, addition))
     }
 
-    private fun ideaStep(hint: String, state: GameState) =
-        step("idea", SideQuestSchemas.idea, SideQuestPrompts.idea(hint, state), IdeaDoc.serializer(), ::ideaErrors)
+    private fun ideaStep(hint: String, state: GameState, language: Language) =
+        step("idea", SideQuestSchemas.idea, SideQuestPrompts.idea(hint, state), IdeaDoc.serializer(), language, ::ideaErrors)
 
-    private fun areaStep(idea: IdeaDoc, state: GameState, limits: AreaLimits) = step(
+    private fun areaStep(idea: IdeaDoc, state: GameState, limits: AreaLimits, language: Language) = step(
         "area", SideQuestSchemas.area,
-        SideQuestPrompts.area(promptJson.encodeToString(IdeaDoc.serializer(), idea), state, limits), AreaDoc.serializer(),
+        SideQuestPrompts.area(promptJson.encodeToString(IdeaDoc.serializer(), idea), state, limits), AreaDoc.serializer(), language,
     ) { area -> areaErrors(area, state, limits) }
 
     private fun <T> step(
@@ -108,6 +110,7 @@ class SideQuestForge(
         schema: JsonObject,
         prompt: String,
         serializer: KSerializer<T>,
+        language: Language,
         validate: (T) -> List<String>,
     ): StepResult<T> = runGatedStep(
         caller = CallSite("$WORKFLOW.$name"),
@@ -120,7 +123,7 @@ class SideQuestForge(
             LlmRequest(
                 caller = site,
                 model = settings.model,
-                system = SideQuestPrompts.system,
+                system = SideQuestPrompts.system(language),
                 messages = messages,
                 maxTokens = settings.maxTokens,
                 effort = settings.effort,

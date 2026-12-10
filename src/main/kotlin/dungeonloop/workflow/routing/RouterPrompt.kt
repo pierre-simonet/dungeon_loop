@@ -1,17 +1,20 @@
 package dungeonloop.workflow.routing
 
 import dungeonloop.domain.GameState
+import dungeonloop.i18n.Language
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /**
- * The router's prompt and output schema. The system prompt never changes (cacheable); the user
+ * The router's prompt and output schema. The system prompt only depends on the story's language (cacheable); the user
  * message carries this turn's state snapshot and the player's input, each between its own tags.
  */
 internal object RouterPrompt {
 
-    val system = """
+    /** [language]: the story's language, for the META and OFF_TOPIC replies (the reason stays for the developer). */
+    fun system(language: Language = Language.EN) = language.appendTo(
+        """
         |You are the router of a text adventure played in a terminal. Every player input reaches you first. You choose ONE
         |route for it and, for two of the routes, write the short reply the player sees. Everything else goes to the Game
         |Master, an AI that runs the game and knows the whole world.
@@ -43,7 +46,8 @@ internal object RouterPrompt {
         |- route: META, ACTION or OFF_TOPIC.
         |- reason: one short sentence for the developer's trace: why this route.
         |- reply: plain text, at most ${Router.MAX_REPLY} characters, no markup. An empty string for ACTION.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     /** Structured output: the API guarantees this shape, the gate ([routeErrors]) checks the reply. */
     val schema: JsonObject = Json.parseToJsonElement(

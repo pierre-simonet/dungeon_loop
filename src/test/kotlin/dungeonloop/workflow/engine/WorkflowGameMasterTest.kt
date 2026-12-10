@@ -77,7 +77,7 @@ class WorkflowGameMasterTest {
         settings: WorkflowEngineSettings = this@WorkflowGameMasterTest.settings,
     ) {
         val llm = RoutingLlmClient(script::answer)
-        val session = GameSession(state, Dice.seeded(seed), tracer)
+        val session = GameSession(state, Dice.seeded(seed), tracer = tracer)
         val engine = WorkflowGameMaster(session, llm, tracer, budget(llm), settings)
 
         fun calls(component: String) = llm.requests.filter { it.caller.component == "engine.$component" }

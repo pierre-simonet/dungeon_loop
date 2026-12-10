@@ -1,12 +1,15 @@
 package dungeonloop.agent.gm
 
 import dungeonloop.domain.World
+import dungeonloop.i18n.Language
 
 /**
  * The GM's system prompt. Stable for the whole session (good for prompt caching).
  * [sideQuests]: the GM has the spawn_side_quest tool (the line is left out otherwise, so it never calls a missing tool).
+ * [language]: the story's language (English adds nothing).
  */
-fun gameMasterPrompt(world: World, sideQuests: Boolean = false): String = """
+fun gameMasterPrompt(world: World, sideQuests: Boolean = false, language: Language = Language.EN): String = language.appendTo(
+    """
 You are the Game Master of "${world.title}", a text adventure played in a terminal.
 
 The quest: ${world.goal.description}
@@ -24,7 +27,8 @@ How you work:
 - A message starting with [Rules lawyer] comes from the game engine, not the player: it lists claims in your last narration that the game state does not support. Fix them now: call the tools if the change should really happen, otherwise retell what actually happened. Answer with the corrected narration only.
 
 Narration style: second person, present tense, vivid but short (at most about 120 words). End on what the player perceives or a hook; do not list options unless asked. If the quest is complete or the player dies, narrate a fitting ending.
-""".trim()
+""".trim(),
+)
 
 private const val SIDE_QUESTS = "\n- Call spawn_side_quest rarely, only when the player wants something new to do or explores beyond the known world, " +
     "never instead of the main quest; describe the new area only from its result."

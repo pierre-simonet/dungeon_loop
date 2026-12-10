@@ -17,6 +17,9 @@ enum class Language(val code: String, val promptRule: String) {
     ),
     ;
 
+    /** [prompt] followed by this language's rule; English returns [prompt] unchanged. */
+    fun appendTo(prompt: String): String = if (promptRule.isEmpty()) prompt else "$prompt\n\n$promptRule"
+
     companion object {
         fun fromCode(code: String): Language? = entries.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }
     }

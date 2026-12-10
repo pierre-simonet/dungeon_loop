@@ -6,14 +6,16 @@ import dungeonloop.domain.Dice
 import dungeonloop.domain.GameEvent
 import dungeonloop.domain.GameState
 import dungeonloop.domain.RuleResult
+import dungeonloop.i18n.Language
 import dungeonloop.trace.TraceEvent
 import dungeonloop.trace.Tracer
 
 /**
  * One play session: the current (immutable) game state, the GM's conversation and the dice.
  * The state only changes through [apply], i.e. through a domain rule that succeeded.
+ * [language] is the story's language, fixed for the session: every prompt that writes for the player follows it.
  */
-class GameSession(initial: GameState, val dice: Dice, private val tracer: Tracer) {
+class GameSession(initial: GameState, val dice: Dice, val language: Language = Language.EN, private val tracer: Tracer) {
     var state: GameState = initial
         private set
 

@@ -1,6 +1,7 @@
 package dungeonloop.workflow.sidequest
 
 import dungeonloop.domain.GameState
+import dungeonloop.i18n.Language
 import dungeonloop.workflow.forge.ForgeSchemas
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,10 +36,12 @@ internal object SideQuestSchemas {
  */
 internal object SideQuestPrompts {
 
-    val system = """
+    fun system(language: Language = Language.EN) = language.appendTo(
+        """
         |You design short, optional side quests for a text adventure run by a Game Master AI: a few minutes of play that
         |never replace or solve the main quest. Answer with JSON only, following the schema.
-        """.trimMargin()
+        """.trimMargin(),
+    )
 
     fun idea(hint: String, state: GameState): String {
         val here = state.currentLocation
