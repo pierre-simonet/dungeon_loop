@@ -19,9 +19,15 @@ class GameSession(initial: GameState, val dice: Dice, private val tracer: Tracer
 
     val conversation = Conversation()
 
+    private val log = mutableListOf<GameEvent>()
+
+    /** Every state change of the session, in order. The rules lawyer compares a turn's slice with its narration. */
+    val events: List<GameEvent> get() = log.toList()
+
     fun apply(result: RuleResult<Change>): RuleResult<Change> {
         if (result is RuleResult.Ok) {
             state = result.value.state
+            log += result.value.event
             tracer.record(result.value.event.toTrace())
         }
         return result

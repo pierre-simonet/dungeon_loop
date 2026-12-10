@@ -59,7 +59,22 @@ class TerminalTracer(
             is TraceEvent.WorkflowEnded -> line(
                 gray("================ ${event.workflow.clean()} ${event.outcome.oneLine()} | ${seconds(event.wallMs)} | ${meter.turn.short()} ================"),
             )
+            is TraceEvent.Routed -> line(magenta("   > route [${event.caller.tag()}] ${event.route.clean()}: ${event.reason.oneLine()}"))
+            is TraceEvent.LawyerChecked -> lawyer(event)
+            is TraceEvent.ActionRejected ->
+                line(red("   << REJECTED [${event.caller.tag()}] ${event.action.oneLine()}: ${event.reason.oneLine()}"))
         }
+    }
+
+    private fun lawyer(event: TraceEvent.LawyerChecked) {
+        if (event.issues.isEmpty()) {
+            line(green("   + lawyer [${event.caller.tag()}] the narration matches the state changes"))
+            return
+        }
+        val then = if (event.correcting) "sending the critique back once" else "audit only"
+        line(red("   x lawyer [${event.caller.tag()}] ${event.issues.size} mismatch(es), $then:"))
+        val max = if (level == TraceLevel.FULL) Int.MAX_VALUE else 240
+        event.issues.forEach { line(red("     - ${it.oneLine().truncate(max)}")) }
     }
 
     private fun gate(event: TraceEvent.GateChecked) {

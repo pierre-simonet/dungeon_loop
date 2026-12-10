@@ -20,12 +20,14 @@ data class GameMasterSettings(
 
 /** The Game Master agent: the generic agent loop + the GM's prompt and tools, one player turn at a time. */
 class GameMaster(
-    val session: GameSession,
+    override val session: GameSession,
     private val llm: LlmClient,
     private val tracer: Tracer,
     private val budget: TokenBudget,
     settings: GameMasterSettings,
-) {
+) : GameEngine {
+    override val name = "agent"
+
     val agent = AgentSpec(
         name = "gm",
         model = settings.model,
@@ -40,7 +42,7 @@ class GameMaster(
     var turn = 0
         private set
 
-    fun play(input: String): TurnOutcome {
+    override fun play(input: String): TurnOutcome {
         turn++
         tracer.record(TraceEvent.TurnStarted(turn, input))
         val outcome = runAgentTurn(agent, session.conversation, input, llm, tracer, budget)
@@ -51,4 +53,10 @@ class GameMaster(
         tracer.record(TraceEvent.TurnEnded(turn, label))
         return outcome
     }
+
+    /**
+     * The rules lawyer's critique goes into the same conversation, as one more loop run: the model
+     * can call tools to make a claimed change real, or retell what actually happened.
+     */
+    override fun correct(critique: String): TurnOutcome = runAgentTurn(agent, session.conversation, critique, llm, tracer, budget)
 }

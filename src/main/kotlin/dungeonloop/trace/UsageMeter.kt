@@ -11,6 +11,8 @@ data class Totals(
     val toolCalls: Int = 0,
     val toolErrors: Int = 0,
     val aborts: Int = 0,
+    /** Actions proposed by an LLM and refused by the domain (the workflow engine; the agent's show up as tool errors). */
+    val rejectedActions: Int = 0,
 ) {
     internal fun plusCall(usage: Usage, cost: Double?) = copy(
         llmCalls = llmCalls + 1,
@@ -21,6 +23,7 @@ data class Totals(
 
     internal fun plusTool(isError: Boolean) = copy(toolCalls = toolCalls + 1, toolErrors = toolErrors + if (isError) 1 else 0)
     internal fun plusAbort() = copy(aborts = aborts + 1)
+    internal fun plusRejected() = copy(rejectedActions = rejectedActions + 1)
 }
 
 /**
@@ -36,6 +39,15 @@ class UsageMeter : Tracer {
     @Volatile var session = Totals(); private set
     @Volatile var turn = Totals(); private set
     @Volatile var turnNumber = 0; private set
+
+    /** Player turns played by an engine (inputs the router sent elsewhere are not turns). */
+    @Volatile var turnsPlayed = 0; private set
+
+    /** How many inputs the router sent to each route (META, ACTION, OFF_TOPIC). */
+    @Volatile var routes: Map<String, Int> = emptyMap(); private set
+
+    @Volatile var lawyerChecks = 0; private set
+    @Volatile var lawyerMismatches = 0; private set
     private val components = linkedMapOf<String, Totals>()
 
     val byComponent: Map<String, Totals> @Synchronized get() = components.toMap()
@@ -45,8 +57,15 @@ class UsageMeter : Tracer {
         when (event) {
             is TraceEvent.TurnStarted -> {
                 turnNumber = event.turn
+                turnsPlayed++
                 turn = Totals()
             }
+            is TraceEvent.Routed -> routes = routes + (event.route to (routes[event.route] ?: 0) + 1)
+            is TraceEvent.LawyerChecked -> {
+                lawyerChecks++
+                if (event.issues.isNotEmpty()) lawyerMismatches++
+            }
+            is TraceEvent.ActionRejected -> update(event.caller.component) { it.plusRejected() }
             is TraceEvent.WorkflowStarted -> turn = Totals()
             is TraceEvent.LlmCallCompleted -> update(event.caller.component) { it.plusCall(event.response.usage, event.costUsd) }
             is TraceEvent.ToolExecuted -> update(event.caller.component) { it.plusTool(event.result.isError) }

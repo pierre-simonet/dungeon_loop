@@ -83,4 +83,22 @@ sealed interface TraceEvent {
     @Serializable
     @SerialName("workflow_ended")
     data class WorkflowEnded(val workflow: String, val outcome: String, val wallMs: Long) : TraceEvent
+
+    /** The router's decision for one player input: META, ACTION or OFF_TOPIC (Phase 3). */
+    @Serializable
+    @SerialName("routed")
+    data class Routed(val caller: CallSite, val route: String, val reason: String) : TraceEvent
+
+    /**
+     * The rules lawyer's verdict on a turn's narration. `issues` is empty when the narration matches
+     * the state changes; `correcting` = the critique is sent back to the engine (false = audit only).
+     */
+    @Serializable
+    @SerialName("lawyer_checked")
+    data class LawyerChecked(val caller: CallSite, val issues: List<String>, val correcting: Boolean) : TraceEvent
+
+    /** An action proposed by an LLM and refused by the domain: the workflow engine's equivalent of a tool error. */
+    @Serializable
+    @SerialName("action_rejected")
+    data class ActionRejected(val caller: CallSite, val action: String, val reason: String) : TraceEvent
 }
